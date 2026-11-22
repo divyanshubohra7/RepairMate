@@ -10,7 +10,10 @@ const { promisify } = require("util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const HEALTH_UPLOAD_DIR = path.join(__dirname, "health-uploads");
+const HEALTH_UPLOAD_DIR = path.join(
+  os.tmpdir(),
+  "repairmate-health-uploads"
+);
 
 fs.mkdirSync(HEALTH_UPLOAD_DIR, { recursive: true });
 
