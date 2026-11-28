@@ -31,7 +31,7 @@ import remarkGfm from "remark-gfm";
 
 import ReportIssue from "./components/ReportIssue";
 import MachineHealth from "./components/MachineHealth";
-import Login from "./components/Login";
+import Login from "./components/login.jsx";
 import { googleLogout } from "@react-oauth/google";
 import {
   AUTH_EXPIRED_EVENT,
