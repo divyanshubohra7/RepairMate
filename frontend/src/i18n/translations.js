@@ -118,6 +118,9 @@ noDevicesDescription: "Add your smartphone, laptop, tablet, or another electroni
 addFirstDevice: "Add Your First Device",
 removeDevice: "Remove device",
 registeredOn: "Registered",
+signInPrompt: "Sign in to continue",
+signOut: "Sign out",
+signInFailed: "Sign-in failed. Please try again.",
   },
 
   hi: {
@@ -239,6 +242,9 @@ noDevicesDescription: "अपने डिवाइस का संग्रह
 addFirstDevice: "अपना पहला डिवाइस जोड़ें",
 removeDevice: "डिवाइस हटाएँ",
 registeredOn: "रजिस्टर किया गया",
+signInPrompt: "जारी रखने के लिए साइन इन करें",
+signOut: "साइन आउट",
+signInFailed: "साइन-इन नहीं हो पाया। कृपया फिर से कोशिश करें।",
   },
 
   kn: {
@@ -360,6 +366,9 @@ noDevicesDescription: "ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಸಾಧನಗ�
 addFirstDevice: "ನಿಮ್ಮ ಮೊದಲ ಸಾಧನವನ್ನು ಸೇರಿಸಿ",
 removeDevice: "ಸಾಧನವನ್ನು ತೆಗೆದುಹಾಕಿ",
 registeredOn: "ನೋಂದಾಯಿಸಲಾಗಿದೆ",
+signInPrompt: "ಮುಂದುವರಿಯಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+signOut: "ಸೈನ್ ಔಟ್",
+signInFailed: "ಸೈನ್ ಇನ್ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   },
 };
 

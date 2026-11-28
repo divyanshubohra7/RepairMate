@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { authFetch } from "../api";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -265,7 +266,7 @@ function ReportIssue({ onBack }) {
         formData.append("problem", problem.trim());
         formData.append("mode", mode);
 
-        response = await fetch(`${API_BASE}/api/diagnose-media`, {
+        response = await authFetch(`${API_BASE}/api/diagnose-media`, {
           method: "POST",
           body: formData,
         });
@@ -276,7 +277,7 @@ function ReportIssue({ onBack }) {
           );
         }
 
-        response = await fetch(`${API_BASE}/api/diagnose`, {
+        response = await authFetch(`${API_BASE}/api/diagnose`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

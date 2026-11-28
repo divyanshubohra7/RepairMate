@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import { authFetch } from "../api";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -73,7 +74,7 @@ export default function MachineHealth({ devices, onBack }) {
     setComparisonMessage("");
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_URL}/health-records/${deviceId}`
       );
 
@@ -131,7 +132,7 @@ export default function MachineHealth({ devices, onBack }) {
     setUploading(true);
 
     try {
-      const response = await fetch(`${API_URL}/health-records`, {
+      const response = await authFetch(`${API_URL}/health-records`, {
         method: "POST",
         body: formData,
       });
@@ -173,7 +174,7 @@ export default function MachineHealth({ devices, onBack }) {
     setComparisonMessage("");
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_URL}/health-records/${deviceId}/compare`
       );
 
@@ -211,7 +212,7 @@ export default function MachineHealth({ devices, onBack }) {
     setSuccess("");
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_URL}/health-records/${record.id}`,
         { method: "DELETE" }
       );

@@ -23,6 +23,7 @@ import {
   Monitor,
   X,
   Store,
+  LogOut,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
@@ -30,12 +31,24 @@ import remarkGfm from "remark-gfm";
 
 import ReportIssue from "./components/ReportIssue";
 import MachineHealth from "./components/MachineHealth";
+import Login from "./components/Login";
+import { googleLogout } from "@react-oauth/google";
+import {
+  AUTH_EXPIRED_EVENT,
+  authFetch,
+  clearSession,
+  getStoredUser,
+  getToken,
+} from "./api";
 const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api`;
 
 function App() {
   // My Devices state
 const [page, setPage] = useState("dashboard");
 const [showMobileMore, setShowMobileMore] = useState(false);
+const [user, setUser] = useState(() =>
+  getToken() ? getStoredUser() : null
+);
 // Repair History state
 const [repairs, setRepairs] = useState([]);
 const [loading, setLoading] = useState(false);
@@ -99,7 +112,7 @@ const fetchDevices = async () => {
   setDevicesError("");
 
   try {
-    const response = await fetch(`${API_URL}/devices`);
+    const response = await authFetch(`${API_URL}/devices`);
     const data = await response.json();
 
     if (!response.ok) {
@@ -155,7 +168,7 @@ const handleAddDevice = async (event) => {
   setSavingDevice(true);
 
   try {
-    const response = await fetch(`${API_URL}/devices`, {
+    const response = await authFetch(`${API_URL}/devices`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -204,7 +217,7 @@ const handleDeleteDevice = async (deviceId) => {
   setDeviceMessage("");
 
   try {
-    const response = await fetch(`${API_URL}/devices/${deviceId}`, {
+    const response = await authFetch(`${API_URL}/devices/${deviceId}`, {
       method: "DELETE",
     });
 
@@ -249,7 +262,7 @@ const getDeviceIcon = (category) => {
   setError("");
 
   try {
-    const response = await fetch(`${API_URL}/history`);
+    const response = await authFetch(`${API_URL}/history`);
 
     if (!response.ok) {
       throw new Error("Could not load repair history.");
@@ -276,8 +289,40 @@ const getDeviceIcon = (category) => {
 }, []);
 
   useEffect(() => {
-    fetchHistory();
-  }, [fetchHistory]);
+    if (user) fetchHistory();
+  }, [user, fetchHistory]);
+
+  // Forget the previous user's data when signing out or switching accounts.
+  const resetUserData = useCallback(() => {
+    setRepairs([]);
+    setDevices([]);
+    setSelectedRepair(null);
+    setPage("dashboard");
+    setShowMobileMore(false);
+    setError("");
+    setDevicesError("");
+    setDeviceMessage("");
+  }, []);
+
+  const handleLogout = () => {
+    googleLogout();
+    clearSession();
+    resetUserData();
+    setUser(null);
+  };
+
+  // authFetch fires this event when the server rejects our session token.
+  useEffect(() => {
+    const handleExpired = () => {
+      resetUserData();
+      setUser(null);
+    };
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+
+    return () =>
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+  }, [resetUserData]);
 
   const openHistory = () => {
     setSelectedRepair(null);
@@ -375,7 +420,7 @@ const getDeviceIcon = (category) => {
   if (!confirmed) return;
 
   try {
-    const response = await fetch(
+    const response = await authFetch(
       `${API_URL}/history/${repair.id}`,
       {
         method: "DELETE",
@@ -426,6 +471,10 @@ const getDeviceIcon = (category) => {
     </div>
   </article>
 );
+
+  if (!user) {
+    return <Login language={language} onLogin={setUser} />;
+  }
 
   return (
     <div className="repairmate-app min-h-screen flex">
@@ -504,6 +553,37 @@ const getDeviceIcon = (category) => {
   </nav>
 
   <div className="mt-auto border-t border-gray-200 pt-4">
+
+    <div className="mb-3 flex items-center gap-3">
+      {user.picture ? (
+        <img
+          src={user.picture}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-9 w-9 shrink-0 rounded-full"
+        />
+      ) : (
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
+          {(user.name || user.email || "?").charAt(0).toUpperCase()}
+        </div>
+      )}
+
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-gray-900">
+          {user.name || user.email}
+        </p>
+        <p className="truncate text-xs text-gray-500">{user.email}</p>
+      </div>
+    </div>
+
+    <button
+      onClick={handleLogout}
+      className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+    >
+      <LogOut size={16} />
+      {translate("signOut")}
+    </button>
+
 
     <label
       htmlFor="repairmate-language"
@@ -1348,6 +1428,26 @@ const getDeviceIcon = (category) => {
     >
       <Store size={18} />
       Stores Near Me
+    </button>
+
+    <button
+      onClick={() => {
+        setShowMobileMore(false);
+        handleLogout();
+      }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "10px",
+        padding: "12px",
+        width: "100%",
+        borderRadius: "10px",
+        background: "#fef2f2",
+        color: "#b91c1c"
+      }}
+    >
+      <LogOut size={18} />
+      {translate("signOut")}
     </button>
 
     <select

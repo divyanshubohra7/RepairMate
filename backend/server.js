@@ -3,6 +3,8 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 const Groq = require("groq-sdk");
 const mysql = require("mysql2/promise");
+const { OAuth2Client } = require("google-auth-library");
+const jwt = require("jsonwebtoken");
 const multer = require("multer");
 const ffmpegPath = require("ffmpeg-static");
 const { execFile } = require("child_process");
@@ -57,6 +59,22 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
 // --------------------------------------------------
+// AUTH CONFIGURATION
+// --------------------------------------------------
+
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!GOOGLE_CLIENT_ID || !JWT_SECRET || JWT_SECRET.length < 32) {
+  console.error(
+    "ERROR: Set GOOGLE_CLIENT_ID and a JWT_SECRET of at least 32 characters in your .env file."
+  );
+  process.exit(1);
+}
+
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+
+// --------------------------------------------------
 // GROQ AI CONFIGURATION
 // --------------------------------------------------
 
@@ -84,7 +102,7 @@ const db = mysql.createPool({
 
   ssl: {
     minVersion: "TLSv1.2",
-    rejectUnauthorized: true,
+    rejectUnauthorized: process.env.DB_SSL_INSECURE !== "true",
   },
 
   waitForConnections: true,
@@ -184,11 +202,11 @@ Model: ${model}
 // HELPER: SAVE REPAIR TO MYSQL
 // --------------------------------------------------
 
-async function saveRepair(device, problem, diagnosis) {
+async function saveRepair(userId, device, problem, diagnosis) {
   const [result] = await db.execute(
-    `INSERT INTO repair_history (device, problem, diagnosis)
-     VALUES (?, ?, ?)`,
-    [device, problem, diagnosis]
+    `INSERT INTO repair_history (user_id, device, problem, diagnosis)
+     VALUES (?, ?, ?, ?)`,
+    [userId, device, problem, diagnosis]
   );
 
   return result.insertId;
@@ -226,6 +244,114 @@ app.get("/api/health", async (req, res) => {
     });
   }
 });
+
+// --------------------------------------------------
+// AUTHENTICATION
+// POST /api/auth/google  (public)
+// Everything else under /api requires a valid session token.
+// --------------------------------------------------
+
+app.post("/api/auth/google", async (req, res) => {
+  const { credential } = req.body || {};
+
+  if (!credential || typeof credential !== "string") {
+    return res.status(400).json({ error: "Missing Google credential." });
+  }
+
+  let payload;
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: GOOGLE_CLIENT_ID,
+    });
+
+    payload = ticket.getPayload();
+  } catch (error) {
+    console.error("Google token verification failed:", error.message);
+
+    return res.status(401).json({
+      error: "Google sign-in failed. Please try again.",
+    });
+  }
+
+  if (!payload?.sub || !payload.email || !payload.email_verified) {
+    return res.status(401).json({
+      error: "Your Google account could not be verified.",
+    });
+  }
+
+  try {
+    await db.execute(
+      `INSERT INTO users (google_sub, email, name, picture)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         email = VALUES(email),
+         name = VALUES(name),
+         picture = VALUES(picture)`,
+      [
+        payload.sub,
+        payload.email,
+        payload.name || null,
+        payload.picture || null,
+      ]
+    );
+
+    const [rows] = await db.execute(
+      "SELECT id, email, name, picture FROM users WHERE google_sub = ?",
+      [payload.sub]
+    );
+
+    const user = rows[0];
+
+    const token = jwt.sign({ uid: user.id }, JWT_SECRET, {
+      algorithm: "HS256",
+      expiresIn: "7d",
+    });
+
+    res.json({ token, user });
+  } catch (error) {
+    console.error("Sign-in database error:", error.message);
+
+    res.status(500).json({
+      error: "Could not complete sign-in. Please try again.",
+    });
+  }
+});
+
+function requireAuth(req, res, next) {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+
+  if (scheme !== "Bearer" || !token) {
+    return res.status(401).json({ error: "Please sign in to continue." });
+  }
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
+
+    req.userId = payload.uid;
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      error: "Your session has expired. Please sign in again.",
+    });
+  }
+}
+
+// Every route below this line is private.
+app.use("/api", requireAuth);
+
+// Health records belong to a device, so check the device's owner.
+async function userOwnsDevice(userId, deviceId) {
+  const [rows] = await db.execute(
+    "SELECT id FROM devices WHERE id = ? AND user_id = ?",
+    [deviceId, userId]
+  );
+
+  return rows.length > 0;
+}
 
 // --------------------------------------------------
 // TEXT-BASED AI DIAGNOSIS
@@ -286,7 +412,7 @@ Clearly label costs as estimates, not guaranteed quotations. Explain when the de
     let historyId = null;
 
     try {
-      historyId = await saveRepair(device, problem, diagnosis);
+      historyId = await saveRepair(req.userId, device, problem, diagnosis);
     } catch (dbError) {
       console.error("Could not save repair history:", dbError.message);
     }
@@ -552,6 +678,7 @@ visual frames. Do not claim to have heard or analyzed its audio.
 
       try {
         historyId = await saveRepair(
+          req.userId,
           historyDevice,
           historyProblem,
           diagnosis
@@ -590,7 +717,8 @@ visual frames. Do not claim to have heard or analyzed its audio.
 app.get("/api/devices", async (req, res) => {
   try {
     const [rows] = await db.execute(
-      "SELECT * FROM devices ORDER BY id DESC"
+      "SELECT * FROM devices WHERE user_id = ? ORDER BY id DESC",
+      [req.userId]
     );
 
     res.json(rows);
@@ -619,9 +747,10 @@ app.post("/api/devices", async (req, res) => {
     }
 
     const [result] = await db.execute(
-      `INSERT INTO devices (category, brand, model, nickname)
-       VALUES (?, ?, ?, ?)`,
+      `INSERT INTO devices (user_id, category, brand, model, nickname)
+       VALUES (?, ?, ?, ?, ?)`,
       [
+        req.userId,
         category.trim(),
         brand.trim(),
         model.trim(),
@@ -630,8 +759,8 @@ app.post("/api/devices", async (req, res) => {
     );
 
     const [rows] = await db.execute(
-      "SELECT * FROM devices WHERE id = ?",
-      [result.insertId]
+      "SELECT * FROM devices WHERE id = ? AND user_id = ?",
+      [result.insertId, req.userId]
     );
 
     return res.status(201).json({
@@ -663,8 +792,8 @@ app.delete("/api/devices/:id", async (req, res) => {
     }
 
     const [result] = await db.execute(
-      "DELETE FROM devices WHERE id = ?",
-      [id]
+      "DELETE FROM devices WHERE id = ? AND user_id = ?",
+      [id, req.userId]
     );
 
     if (result.affectedRows === 0) {
@@ -672,6 +801,9 @@ app.delete("/api/devices/:id", async (req, res) => {
         error: "Device not found.",
       });
     }
+
+    // Remove the health records that belonged to this device.
+    await db.execute("DELETE FROM health_records WHERE device_id = ?", [id]);
 
     res.json({
       success: true,
@@ -696,7 +828,9 @@ app.get("/api/history", async (req, res) => {
     const [rows] = await db.execute(
       `SELECT id, device, problem, diagnosis, status, created_at
        FROM repair_history
-       ORDER BY created_at DESC, id DESC`
+       WHERE user_id = ?
+       ORDER BY created_at DESC, id DESC`,
+      [req.userId]
     );
 
     res.json(rows);
@@ -727,8 +861,8 @@ app.delete("/api/history/:id", async (req, res) => {
     }
 
     const [result] = await db.execute(
-      "DELETE FROM repair_history WHERE id = ?",
-      [id]
+      "DELETE FROM repair_history WHERE id = ? AND user_id = ?",
+      [id, req.userId]
     );
 
     if (result.affectedRows === 0) {
@@ -796,8 +930,8 @@ app.post(
       }
 
       const [devices] = await db.execute(
-        "SELECT * FROM devices WHERE id = ?",
-        [deviceId]
+        "SELECT * FROM devices WHERE id = ? AND user_id = ?",
+        [deviceId, req.userId]
       );
 
       if (devices.length === 0) {
@@ -947,6 +1081,10 @@ app.get("/api/health-records/:deviceId", async (req, res) => {
       });
     }
 
+    if (!(await userOwnsDevice(req.userId, deviceId))) {
+      return res.status(404).json({ error: "Device not found." });
+    }
+
     const [rows] = await db.execute(
       `SELECT
           id,
@@ -987,6 +1125,10 @@ app.get(
         return res.status(400).json({
           error: "Invalid device ID.",
         });
+      }
+
+      if (!(await userOwnsDevice(req.userId, deviceId))) {
+        return res.status(404).json({ error: "Device not found." });
       }
 
       const [records] = await db.execute(
@@ -1109,8 +1251,11 @@ app.delete("/api/health-records/:id", async (req, res) => {
     }
 
     const [rows] = await db.execute(
-      "SELECT id, file_path FROM health_records WHERE id = ?",
-      [id]
+      `SELECT hr.id, hr.file_path
+       FROM health_records hr
+       JOIN devices d ON d.id = hr.device_id
+       WHERE hr.id = ? AND d.user_id = ?`,
+      [id, req.userId]
     );
 
     if (rows.length === 0) {
