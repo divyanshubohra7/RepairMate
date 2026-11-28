@@ -35,6 +35,7 @@ const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api`
 function App() {
   // My Devices state
 const [page, setPage] = useState("dashboard");
+const [showMobileMore, setShowMobileMore] = useState(false);
 // Repair History state
 const [repairs, setRepairs] = useState([]);
 const [loading, setLoading] = useState(false);
@@ -428,94 +429,103 @@ const getDeviceIcon = (category) => {
 
   return (
     <div className="repairmate-app min-h-screen flex">
-      {/* Sidebar */}
-      <aside className="repairmate-sidebar w-64 shrink-0 p-6">
-        <h1 className="text-2xl font-bold mb-8 text-gray-900">
-          {translate("appName")}
-        </h1>
+      {/* Desktop Sidebar */}
+<aside className="repairmate-sidebar hidden md:flex md:w-64 md:shrink-0 md:flex-col md:p-6">
 
-        <nav className="space-y-3">
-          <button
-            onClick={openDashboard}
-            className={`flex items-center gap-3 w-full p-3 rounded-lg ${
-              page === "dashboard"
-                ? "bg-blue-50 text-blue-600"
-                : "hover:bg-gray-100"
-            }`}
-          >
-            <Home size={20} />
-            {translate("dashboard")}
-          </button>
+  <h1 className="mb-8 text-2xl font-bold text-gray-900">
+    {translate("appName")}
+  </h1>
 
-          <button
-            onClick={openDevices}
-            className={`flex items-center gap-3 w-full p-3 rounded-lg ${
-              page === "devices"
-                ? "bg-blue-50 text-blue-600"
-                : "hover:bg-gray-100"
-            }`}
-          >
-            <Smartphone size={20} />
-            {translate("myDevices")}
-          </button>
+  <nav className="flex-1 space-y-3">
 
-          <button
-            onClick={openHistory}
-            className={`flex items-center gap-3 w-full p-3 rounded-lg ${
-              page === "history"
-                ? "bg-blue-50 text-blue-600"
-                : "hover:bg-gray-100"
-            }`}
-          >
-            <History size={20} />
-            {translate("repairHistory")}
-          </button>
-          <button
-  onClick={() => {
-    setPage("health");
-    fetchDevices();
-  }}
-  className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-    page === "health"
-      ? "bg-blue-50 text-blue-600"
-      : "hover:bg-gray-100"
-  }`}
->
-  <Activity size={20} />
-  {translate("machineHealth")}
-</button>
-<button
-  onClick={() => setPage("stores")}
-  className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-    page === "stores"
-      ? "bg-blue-50 text-blue-600"
-      : "hover:bg-gray-100"
-  }`}
->
-  <Store size={20} />
-  Stores Near Me
-</button>
-        </nav>
-        <div className="border-t border-gray-200 p-4 dark:border-gray-700">
-  <label
-    htmlFor="repairmate-language"
-    className="mb-2 block text-sm font-medium"
-  >
-    {translate("language")}
-  </label>
+    <button
+      onClick={openDashboard}
+      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
+        page === "dashboard"
+          ? "bg-blue-50 text-blue-600"
+          : "hover:bg-gray-100"
+      }`}
+    >
+      <Home size={20} />
+      {translate("dashboard")}
+    </button>
 
-  <select
-    id="repairmate-language"
-    value={language}
-    onChange={(e) => changeLanguage(e.target.value)}
-    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-  >
-    <option value="en">🇬🇧 English</option>
-    <option value="hi">🇮🇳 हिन्दी</option>
-    <option value="kn">🟡 ಕನ್ನಡ</option>
-  </select>
-</div>
-      </aside>
+    <button
+      onClick={openDevices}
+      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
+        page === "devices"
+          ? "bg-blue-50 text-blue-600"
+          : "hover:bg-gray-100"
+      }`}
+    >
+      <Smartphone size={20} />
+      {translate("myDevices")}
+    </button>
+
+    <button
+      onClick={openHistory}
+      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
+        page === "history"
+          ? "bg-blue-50 text-blue-600"
+          : "hover:bg-gray-100"
+      }`}
+    >
+      <History size={20} />
+      {translate("repairHistory")}
+    </button>
+
+    <button
+      onClick={() => {
+        setPage("health");
+        fetchDevices();
+      }}
+      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
+        page === "health"
+          ? "bg-blue-50 text-blue-600"
+          : "hover:bg-gray-100"
+      }`}
+    >
+      <Activity size={20} />
+      {translate("machineHealth")}
+    </button>
+
+    <button
+      onClick={() => setPage("stores")}
+      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
+        page === "stores"
+          ? "bg-blue-50 text-blue-600"
+          : "hover:bg-gray-100"
+      }`}
+    >
+      <Store size={20} />
+      Stores Near Me
+    </button>
+
+  </nav>
+
+  <div className="mt-auto border-t border-gray-200 pt-4">
+
+    <label
+      htmlFor="repairmate-language"
+      className="mb-2 block text-sm font-medium"
+    >
+      {translate("language")}
+    </label>
+
+    <select
+      id="repairmate-language"
+      value={language}
+      onChange={(e) => changeLanguage(e.target.value)}
+      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+    >
+      <option value="en">🇬🇧 English</option>
+      <option value="hi">🇮🇳 हिन्दी</option>
+      <option value="kn">🟡 ಕನ್ನಡ</option>
+    </select>
+
+  </div>
+
+</aside>
 
       {/* Main Content */}
       <main className="repairmate-main flex-1 min-w-0 p-5 md:p-8">
@@ -1253,6 +1263,111 @@ const getDeviceIcon = (category) => {
   </section>
 )}
       </main>
+      {/* Mobile Bottom Navigation */}
+<nav className="mobile-bottom-nav md:hidden">
+
+  <button
+    onClick={openDashboard}
+    className={page === "dashboard" ? "active" : ""}
+  >
+    <Home size={21} />
+    <span>Home</span>
+  </button>
+
+  <button
+    onClick={openDevices}
+    className={page === "devices" ? "active" : ""}
+  >
+    <Smartphone size={21} />
+    <span>Devices</span>
+  </button>
+
+  <button
+    onClick={openHistory}
+    className={page === "history" ? "active" : ""}
+  >
+    <History size={21} />
+    <span>History</span>
+  </button>
+
+  <button
+    onClick={() => {
+      setPage("health");
+      fetchDevices();
+    }}
+    className={page === "health" ? "active" : ""}
+  >
+    <Activity size={21} />
+    <span>Health</span>
+  </button>
+
+  <button
+    onClick={() => setShowMobileMore(!showMobileMore)}
+    className={showMobileMore || page === "stores" ? "active" : ""}
+  >
+    <Store size={21} />
+    <span>More</span>
+  </button>
+
+</nav>
+
+{showMobileMore && (
+  <div
+    className="md:hidden"
+    style={{
+      position: "fixed",
+      bottom: "85px",
+      right: "12px",
+      width: "210px",
+      background: "#ffffff",
+      border: "1px solid #e5e7eb",
+      borderRadius: "16px",
+      padding: "12px",
+      boxShadow: "0 8px 30px rgba(0,0,0,0.15)",
+      zIndex: 10001,
+      display: "flex",
+      flexDirection: "column",
+      gap: "10px"
+    }}
+  >
+    <button
+      onClick={() => {
+        setPage("stores");
+        setShowMobileMore(false);
+      }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "10px",
+        padding: "12px",
+        width: "100%",
+        borderRadius: "10px",
+        background: "#f5f5ff",
+        color: "#3730a3"
+      }}
+    >
+      <Store size={18} />
+      Stores Near Me
+    </button>
+
+    <select
+      value={language}
+      onChange={(e) => changeLanguage(e.target.value)}
+      style={{
+        width: "100%",
+        padding: "12px",
+        border: "1px solid #e5e7eb",
+        borderRadius: "10px",
+        background: "white",
+        color: "#111827"
+      }}
+    >
+      <option value="en">English</option>
+      <option value="hi">हिन्दी</option>
+      <option value="kn">ಕನ್ನಡ</option>
+    </select>
+  </div>
+)}
     </div>
   );
 }
