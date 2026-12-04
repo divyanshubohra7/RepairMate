@@ -1255,3 +1255,69 @@ textarea {
     flex-shrink: 0 !important;
   }
 }
+
+/* =========================================
+   REPAIRMATE — COMPACT DESKTOP DASHBOARD
+   ========================================= */
+
+@media (min-width: 768px) and (max-height: 900px) {
+
+  /* Sidebar logo */
+  .repairmate-brand {
+    gap: 9px;
+  }
+
+  .repairmate-brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+
+  /* Dashboard heading */
+  .dashboard-heading {
+    margin-bottom: 17px;
+  }
+
+  .dashboard-heading h2 {
+    font-size: 27px;
+  }
+
+  .dashboard-eyebrow {
+    margin-bottom: 4px;
+  }
+
+  /* Statistics cards */
+  .dashboard-stat-card {
+    padding: 17px;
+    border-radius: 16px;
+  }
+
+  .dashboard-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+
+  /* Recent repairs */
+  .dashboard-panel {
+    padding: 18px;
+    border-radius: 17px;
+  }
+
+  .dashboard-empty-state {
+    min-height: 170px;
+    padding: 18px;
+  }
+
+  .dashboard-empty-icon {
+    width: 54px;
+    height: 54px;
+  }
+
+  /* Quick actions */
+  .dashboard-quick-actions {
+    padding: 17px;
+    gap: 15px;
+  }
+
+}

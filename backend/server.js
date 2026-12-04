@@ -11,6 +11,8 @@ const { execFile } = require("child_process");
 const { promisify } = require("util");
 const fs = require("fs");
 const os = require("os");
+const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
 const path = require("path");
 const HEALTH_UPLOAD_DIR = path.join(
   os.tmpdir(),
@@ -52,6 +54,7 @@ const healthUpload = multer({
 dotenv.config();
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 5000;
 const execFileAsync = promisify(execFile);
 
@@ -265,6 +268,26 @@ app.get("/api/health", async (req, res) => {
 // Everything else under /api requires a valid session token.
 // --------------------------------------------------
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function issueToken(userId) {
+  return jwt.sign({ uid: userId }, JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "7d",
+  });
+}
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many attempts. Try again in a few minutes." },
+});
+
+// Used so "unknown email" takes as long as "wrong password".
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
+
 app.post("/api/auth/google", async (req, res) => {
   const { credential } = req.body || {};
 
@@ -295,35 +318,52 @@ app.post("/api/auth/google", async (req, res) => {
     });
   }
 
-  try {
-    await db.execute(
-      `INSERT INTO users (google_sub, email, name, picture)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         email = VALUES(email),
-         name = VALUES(name),
-         picture = VALUES(picture)`,
-      [
-        payload.sub,
-        payload.email,
-        payload.name || null,
-        payload.picture || null,
-      ]
+    try {
+    const email = payload.email.toLowerCase();
+
+    let [rows] = await db.execute(
+      "SELECT id FROM users WHERE google_sub = ?",
+      [payload.sub]
     );
 
-    const [rows] = await db.execute(
+    if (rows.length > 0) {
+      // Returning Google user
+      await db.execute(
+        "UPDATE users SET name = ?, picture = ? WHERE id = ?",
+        [payload.name || null, payload.picture || null, rows[0].id]
+      );
+    } else {
+      [rows] = await db.execute(
+        "SELECT id FROM users WHERE email = ?",
+        [email]
+      );
+
+      if (rows.length > 0) {
+        // Link to existing email account. Google verified this email,
+        // so clear any password that was set without verification.
+        await db.execute(
+          `UPDATE users
+           SET google_sub = ?, name = COALESCE(name, ?), picture = ?, password_hash = NULL
+           WHERE id = ?`,
+          [payload.sub, payload.name || null, payload.picture || null, rows[0].id]
+        );
+      } else {
+        await db.execute(
+          `INSERT INTO users (google_sub, email, name, picture)
+           VALUES (?, ?, ?, ?)`,
+          [payload.sub, email, payload.name || null, payload.picture || null]
+        );
+      }
+    }
+
+    const [userRows] = await db.execute(
       "SELECT id, email, name, picture FROM users WHERE google_sub = ?",
       [payload.sub]
     );
 
-    const user = rows[0];
+    const user = userRows[0];
 
-    const token = jwt.sign({ uid: user.id }, JWT_SECRET, {
-      algorithm: "HS256",
-      expiresIn: "7d",
-    });
-
-    res.json({ token, user });
+    res.json({ token: issueToken(user.id), user });
   } catch (error) {
     console.error("Sign-in database error:", error.message);
 
@@ -353,6 +393,121 @@ function requireAuth(req, res, next) {
     });
   }
 }
+
+app.post("/api/auth/register", authLimiter, async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = req.body?.password;
+
+  if (
+    username.length < 3 ||
+    username.length > 30 ||
+    !/^[a-zA-Z0-9_]+$/.test(username)
+  ) {
+    return res.status(400).json({
+      error: "Username must be 3-30 characters and contain only letters, numbers, and underscores.",
+    });
+  }
+
+  if (!EMAIL_RE.test(email) || email.length > 254) {
+    return res.status(400).json({
+      error: "Enter a valid email address.",
+    });
+  }
+
+  if (
+    typeof password !== "string" ||
+    password.length < 8 ||
+    Buffer.byteLength(password) > 72
+  ) {
+    return res.status(400).json({
+      error: "Password must be 8 to 72 characters long.",
+    });
+  }
+
+  try {
+    const [existing] = await db.execute(
+      "SELECT id FROM users WHERE email = ? OR name = ?",
+      [email, username]
+    );
+
+    if (existing.length > 0) {
+      return res.status(409).json({
+        error: "Email or username already exists.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const [result] = await db.execute(
+      `INSERT INTO users (email, name, password_hash)
+       VALUES (?, ?, ?)`,
+      [email, username, passwordHash]
+    );
+
+    const user = {
+      id: result.insertId,
+      email,
+      name: username,
+      picture: null,
+    };
+
+    res.status(201).json({
+      token: issueToken(user.id),
+      user,
+    });
+
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        error: "Email or username already exists.",
+      });
+    }
+
+    console.error("Register failed:", error.message);
+
+    res.status(500).json({
+      error: "Could not create account. Please try again.",
+    });
+  }
+});
+
+app.post("/api/auth/login", authLimiter, async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = req.body?.password;
+
+  if (!email || typeof password !== "string" || !password) {
+    return res.status(400).json({ error: "Enter your email and password." });
+  }
+
+  try {
+    const [rows] = await db.execute(
+      "SELECT id, email, name, picture, password_hash FROM users WHERE email = ?",
+      [email]
+    );
+
+    const found = rows[0];
+
+    const passwordOk = await bcrypt.compare(
+      password,
+      found?.password_hash || DUMMY_HASH
+    );
+
+    if (!found || !found.password_hash || !passwordOk) {
+      return res.status(401).json({
+        error:
+          "Incorrect email or password. If you signed up with Google, use Continue with Google.",
+      });
+    }
+
+    const { password_hash, ...user } = found;
+
+    res.json({ token: issueToken(user.id), user });
+  } catch (error) {
+    console.error("Login failed:", error.message);
+    res.status(500).json({ error: "Could not sign in. Please try again." });
+  }
+});
 
 // Every route below this line is private.
 app.use("/api", requireAuth);
