@@ -1464,6 +1464,37 @@ app.delete("/api/health-records/:id", async (req, res) => {
 });
 
 // --------------------------------------------------
+// STORES NEAR ME
+// --------------------------------------------------
+
+app.get("/api/stores", async (req, res) => {
+  const lat = parseFloat(req.query.lat);
+  const lng = parseFloat(req.query.lng);
+
+  if (Number.isNaN(lat) || Number.isNaN(lng)) {
+    return res.status(400).json({ error: "lat and lng are required" });
+  }
+
+  try {
+    const [rows] = await db.query(
+      `SELECT *, (6371 * ACOS(
+          LEAST(1, COS(RADIANS(?)) * COS(RADIANS(lat)) * COS(RADIANS(lng) - RADIANS(?)) +
+          SIN(RADIANS(?)) * SIN(RADIANS(lat)))
+        )) AS distance_km
+       FROM stores
+       ORDER BY distance_km ASC
+       LIMIT 20`,
+      [lat, lng, lat]
+    );
+
+    res.json(rows);
+  } catch (error) {
+    console.error("Stores error:", error.message);
+    res.status(500).json({ error: "Could not load stores." });
+  }
+});
+
+// --------------------------------------------------
 // MULTER / GENERAL ERROR HANDLER
 // --------------------------------------------------
 

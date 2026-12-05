@@ -31,6 +31,7 @@ import remarkGfm from "remark-gfm";
 
 import ReportIssue from "./components/ReportIssue";
 import MachineHealth from "./components/MachineHealth";
+import StoresNearMe from "./components/StoresNearMe";
 import Login from "./components/login.jsx";
 import { googleLogout } from "@react-oauth/google";
 import {
@@ -1329,17 +1330,7 @@ const getDeviceIcon = (category) => {
       </p>
     </div>
 
-    <div className="rounded-2xl border border-gray-200 bg-white px-6 py-16 text-center shadow-sm">
-      <Store size={48} className="mx-auto mb-4 text-gray-300" />
-
-      <h3 className="text-xl font-semibold text-gray-800">
-        No registered stores
-      </h3>
-
-      <p className="mt-2 text-gray-500">
-        There are currently no registered stores to display.
-      </p>
-    </div>
+        <StoresNearMe apiUrl={API_URL} />
   </section>
 )}
       </main>
