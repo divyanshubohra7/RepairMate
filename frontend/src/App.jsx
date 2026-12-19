@@ -482,9 +482,12 @@ const getDeviceIcon = (category) => {
       {/* Desktop Sidebar */}
 <aside className="repairmate-sidebar hidden md:flex md:w-64 md:shrink-0 md:flex-col md:p-6">
 
-  <h1 className="mb-8 text-2xl font-bold text-gray-900">
-    {translate("appName")}
-  </h1>
+  <div className="rm-brand mb-8">
+    <span className="rm-brand-mark" aria-hidden="true"><Wrench size={20} /></span>
+    <h1 className="text-2xl font-bold text-gray-900">
+      {translate("appName")}
+    </h1>
+  </div>
 
   <nav className="flex-1 space-y-3">
 
@@ -612,7 +615,7 @@ const getDeviceIcon = (category) => {
       <main className="repairmate-main flex-1 min-w-0 p-5 md:p-8">
                 {/* Premium Dashboard */}
         {page === "dashboard" && (
-          <div className="space-y-8">
+          <div className="rm-dashboard space-y-8">
             {/* Welcome Header */}
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -625,7 +628,7 @@ const getDeviceIcon = (category) => {
 
                 <h2 className="text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
                   {translate("welcome")}
-                  <span className="ml-2 inline-block">👋</span>
+                  <span className="rm-wave ml-2 inline-block" aria-hidden="true">👋</span>
                 </h2>
 
                 <p className="mt-2 text-sm leading-6 text-slate-500 md:text-base">
@@ -643,7 +646,7 @@ const getDeviceIcon = (category) => {
             </div>
 
             {/* Dashboard Statistics */}
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="rm-stat-grid grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {/* Saved Diagnoses */}
               <article className="dashboard-stat-card group">
                 <div className="flex items-start justify-between">
@@ -1034,17 +1037,7 @@ const getDeviceIcon = (category) => {
 
         {/* Report Issue */}
         {page === "report" && (
-          <>
-            <button
-              onClick={openDashboard}
-              className="flex items-center gap-2 text-gray-600 hover:text-blue-600 mb-6"
-            >
-              <ArrowLeft size={20} />
-              Back to Dashboard
-            </button>
-
-            <ReportIssue language={language} />
-          </>
+          <ReportIssue language={language} onBack={openDashboard} />
         )}
 
         {/* My Devices */}
@@ -1083,13 +1076,13 @@ const getDeviceIcon = (category) => {
     </div>
 
     {deviceMessage && (
-      <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700">
+      <div className="rm-alert-success mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700" role="status">
         {deviceMessage}
       </div>
     )}
 
     {devicesError && (
-      <div className="mb-5 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+      <div className="rm-alert-error mb-5 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700" role="alert">
         <AlertCircle size={20} className="mt-0.5 shrink-0" />
         <p>{devicesError}</p>
       </div>
@@ -1099,7 +1092,7 @@ const getDeviceIcon = (category) => {
     {showAddDevice && (
       <form
         onSubmit={handleAddDevice}
-        className="mb-8 space-y-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+        className="rm-result mb-8 space-y-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
       >
         <h3 className="text-xl font-semibold text-gray-800">
           {translate("registerNewDevice")}
@@ -1384,7 +1377,7 @@ const getDeviceIcon = (category) => {
 
 {showMobileMore && (
   <div
-    className="md:hidden"
+    className="rm-mobile-more md:hidden"
     style={{
       position: "fixed",
       bottom: "85px",

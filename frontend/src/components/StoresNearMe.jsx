@@ -63,14 +63,14 @@ export default function StoresNearMe({ apiUrl }) {
   }, [apiUrl]);
 
   if (loading) {
-    return <p className="text-gray-500">Finding stores near you...</p>;
+    return <p className="rm-loading text-gray-500">Finding stores near you</p>;
   }
 
   return (
     <div>
-      {notice && <p className="mb-3 text-sm text-amber-600">{notice}</p>}
+      {notice && <p className="rm-alert-warning mb-3 text-sm text-amber-600" role="status">{notice}</p>}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 shadow-sm">
+      <div className="rm-map-shell overflow-hidden rounded-2xl border border-gray-200 shadow-sm">
         <MapContainer center={position} zoom={13} style={{ height: 450, width: "100%" }}>
           <TileLayer
             attribution="&copy; OpenStreetMap contributors"
