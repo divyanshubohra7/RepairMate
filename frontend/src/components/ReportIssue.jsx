@@ -343,7 +343,7 @@ function ReportIssue({ onBack }) {
 
       <header className="rm2-panel rm2-report-head">
         <div className="rm2-icon-tile rm2-icon-tile-indigo indigo">
-          <Wrench size={26} />
+          <Wrench size={18} />
         </div>
         <div>
           <span className="rm2-chip rm2-chip-violet violet">
@@ -497,7 +497,7 @@ function ReportIssue({ onBack }) {
               className={`rm2-mode-card${mode === "diagnosis" ? " is-selected" : ""}`}
             >
               <span className="rm2-mode-icon">
-                <Sparkles size={22} />
+                <Sparkles size={18} />
               </span>
               <span>
                 <span className="rm2-mode-title">Diagnose Issue</span>
@@ -523,7 +523,7 @@ function ReportIssue({ onBack }) {
               className={`rm2-mode-card${mode === "parts" ? " is-selected" : ""}`}
             >
               <span className="rm2-mode-icon">
-                <Search size={22} />
+                <Search size={18} />
               </span>
               <span>
                 <span className="rm2-mode-title">Identify Spare Parts</span>
@@ -582,7 +582,7 @@ function ReportIssue({ onBack }) {
             ) : (
               <>
                 <div className="rm2-drop-icon">
-                  <ImagePlus size={27} />
+                  <ImagePlus size={19} />
                 </div>
                 <strong>Upload a photo or video</strong>
                 <p className="rm2-sub">
@@ -724,7 +724,7 @@ function ReportIssue({ onBack }) {
         <section className="rm2-result">
           <div className="rm2-result-head">
             <div className="rm2-icon-tile rm2-icon-tile-emerald emerald">
-              <Sparkles size={22} />
+              <Sparkles size={18} />
             </div>
             <div>
               <h2 className="rm2-panel-title">

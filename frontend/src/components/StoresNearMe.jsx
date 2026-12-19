@@ -16,11 +16,21 @@ L.Marker.prototype.options.icon = L.icon({
 
 const BENGALURU = [12.9716, 77.5946];
 
-function Recenter({ position }) {
+function Recenter({ position, stores }) {
   const map = useMap();
   useEffect(() => {
-    map.setView(position, 13);
-  }, [position, map]);
+    const points = [
+      position,
+      ...stores
+        .map((s) => [Number(s.lat), Number(s.lng)])
+        .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng)),
+    ];
+    if (points.length > 1) {
+      map.fitBounds(points, { padding: [36, 36], maxZoom: 14 });
+    } else {
+      map.setView(position, 13);
+    }
+  }, [position, stores, map]);
   return null;
 }
 
@@ -66,7 +76,7 @@ export default function StoresNearMe({ apiUrl }) {
   if (loading) {
     return (
       <div className="rm2-loading" role="status">
-        <LoaderCircle size={30} className="rm2-spin" />
+        <LoaderCircle size={20} className="rm2-spin" />
         <p>Finding stores near you...</p>
       </div>
     );
@@ -81,95 +91,97 @@ export default function StoresNearMe({ apiUrl }) {
         </div>
       )}
 
-      <div className="rm2-map-shell">
-        <MapContainer center={position} zoom={13} className="rm2-map">
-          <TileLayer
-            attribution="&copy; OpenStreetMap contributors"
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <Recenter position={position} />
-          <Marker position={position}>
-            <Popup>
-              <strong>You are here</strong>
-              <p>Search for repair shops around this location.</p>
-              <a
-                href="https://www.google.com/maps/search/repair+shops+near+me"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in Google Maps
-              </a>
-            </Popup>
-          </Marker>
-          {stores.map((s) => (
-            <Marker key={s.id} position={[Number(s.lat), Number(s.lng)]}>
-              <Popup>
-                <strong>{s.name}</strong>
-                <p>{s.address}</p>
-                <p>{s.phone}</p>
-                <p>{Number(s.distance_km).toFixed(1)} km away</p>
-              </Popup>
-            </Marker>
-          ))}
-        </MapContainer>
+      <div className="rm2-stores-head">
+        <div>
+          <p className="rm2-eyebrow">Repair shops</p>
+          <h3>Stores Near Me</h3>
+        </div>
+        {stores.length > 0 && (
+          <span className="rm2-chip rm2-chip-green green">
+            <Store size={13} />
+            {stores.length} found
+          </span>
+        )}
       </div>
 
-      {stores.length > 0 ? (
-        <section>
-          <div className="rm2-panel-head">
-            <div>
-              <p className="rm2-eyebrow">Repair shops</p>
-              <h3 className="rm2-panel-title">Stores near you</h3>
-            </div>
-            <span className="rm2-chip rm2-chip-green green">
-              <Store size={13} />
-              {stores.length} found
-            </span>
-          </div>
+      <div className="rm2-stores-layout">
+        <div className="rm2-map-shell">
+          <MapContainer center={position} zoom={13} scrollWheelZoom={false} className="rm2-map">
+            <TileLayer
+              attribution="&copy; OpenStreetMap contributors"
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            <Recenter position={position} stores={stores} />
+            <Marker position={position}>
+              <Popup>
+                <strong>You are here</strong>
+                <p>Search for repair shops around this location.</p>
+                <a
+                  href="https://www.google.com/maps/search/repair+shops+near+me"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open in Google Maps
+                </a>
+              </Popup>
+            </Marker>
+            {stores.map((s) => (
+              <Marker key={s.id} position={[Number(s.lat), Number(s.lng)]}>
+                <Popup>
+                  <strong>{s.name}</strong>
+                  <p>{s.address}</p>
+                  <p>{s.phone}</p>
+                  <p>{Number(s.distance_km).toFixed(1)} km away</p>
+                </Popup>
+              </Marker>
+            ))}
+          </MapContainer>
+        </div>
 
+        {stores.length > 0 ? (
           <div className="rm2-store-list">
             {stores.map((s) => (
               <article key={s.id} className="rm2-store-card">
-                <div className="rm2-icon-tile rm2-icon-tile-amber amber">
-                  <Store size={22} />
-                </div>
-                <div>
+                <div className="rm2-store-head">
+                  <span className="rm2-icon-tile rm2-icon-tile-amber amber">
+                    <Store size={18} />
+                  </span>
                   <h4 className="rm2-store-name">{s.name}</h4>
-                  <p className="rm2-store-meta">
-                    <MapPin size={14} /> {s.address}
-                  </p>
-                  <p className="rm2-store-meta">
-                    <Phone size={14} /> {s.phone}
-                  </p>
                 </div>
+                <p className="rm2-store-meta">
+                  <MapPin size={14} /> <span>{s.address}</span>
+                </p>
+                <p className="rm2-store-meta">
+                  <Phone size={14} /> <span>{s.phone}</span>
+                </p>
                 <span className="rm2-chip rm2-chip-green green">
-                  {Number(s.distance_km).toFixed(1)} km
+                  {Number(s.distance_km).toFixed(1)} km away
                 </span>
               </article>
             ))}
           </div>
-        </section>
-      ) : (
-        <div className="rm2-empty">
-          <span className="rm2-empty-icon">
-            <Store size={34} />
-          </span>
-          <h4>No stores nearby yet</h4>
-          <p className="rm2-sub">
-            No registered stores near you yet. Try again later, or search
-            Google Maps for repair shops in your area.
-          </p>
-          <a
-            href="https://www.google.com/maps/search/repair+shops+near+me"
-            target="_blank"
-            rel="noreferrer"
-            className="rm2-btn rm2-btn-secondary"
-          >
-            <MapPin size={16} />
-            Open in Google Maps
-          </a>
-        </div>
-      )}
+        ) : (
+          <div className="rm2-empty">
+            <span className="rm2-empty-icon">
+              <Store size={22} />
+            </span>
+            <h4>No stores nearby yet</h4>
+            <p className="rm2-sub">
+              No registered stores near you yet. Try again later, or search
+              Google Maps for repair shops in your area.
+            </p>
+            <a
+              href="https://www.google.com/maps/search/repair+shops+near+me"
+              target="_blank"
+              rel="noreferrer"
+              className="rm2-btn rm2-btn-secondary"
+            >
+              <MapPin size={16} />
+              Open in Google Maps
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

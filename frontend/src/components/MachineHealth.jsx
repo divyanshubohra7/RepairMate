@@ -283,7 +283,7 @@ export default function MachineHealth({ devices, onBack }) {
       {/* Feedback messages */}
       {error && (
         <div className="rm2-alert-error" role="alert">
-          <AlertCircle size={20} />
+          <AlertCircle size={18} />
           <p>{error}</p>
           <button
             type="button"
@@ -298,7 +298,7 @@ export default function MachineHealth({ devices, onBack }) {
 
       {success && (
         <div className="rm2-alert-success" role="status">
-          <CheckCircle2 size={20} />
+          <CheckCircle2 size={18} />
           <p>{success}</p>
         </div>
       )}
@@ -315,13 +315,13 @@ export default function MachineHealth({ devices, onBack }) {
             </p>
           </div>
           <div className="rm2-icon-tile rm2-icon-tile-indigo indigo">
-            <Activity size={24} />
+            <Activity size={18} />
           </div>
         </div>
 
         {devices.length === 0 ? (
           <div className="rm2-alert-warning" role="status">
-            <AlertCircle size={20} />
+            <AlertCircle size={18} />
             <div>
               <strong>No registered devices found</strong>
               <p>
@@ -389,9 +389,9 @@ export default function MachineHealth({ devices, onBack }) {
               >
                 <span className="rm2-drop-icon">
                   {media?.type.startsWith("video/") ? (
-                    <Video size={28} />
+                    <Video size={19} />
                   ) : (
-                    <FileImage size={28} />
+                    <FileImage size={19} />
                   )}
                 </span>
                 <strong>{media ? media.name : "Choose a photo or video"}</strong>
@@ -510,13 +510,13 @@ export default function MachineHealth({ devices, onBack }) {
 
         {loadingRecords ? (
           <div className="rm2-loading" role="status">
-            <RefreshCw size={28} className="rm2-spin" />
+            <RefreshCw size={19} className="rm2-spin" />
             <p>Loading health timeline...</p>
           </div>
         ) : records.length === 0 ? (
           <div className="rm2-empty">
             <span className="rm2-empty-icon">
-              <Activity size={34} />
+              <Activity size={22} />
             </span>
             <h4>No health records yet</h4>
             <p className="rm2-sub">
@@ -532,9 +532,9 @@ export default function MachineHealth({ devices, onBack }) {
                 <div className="rm2-record-head">
                   <div className="rm2-icon-tile rm2-icon-tile-violet violet">
                     {record.media_type === "video" ? (
-                      <Video size={21} />
+                      <Video size={20} />
                     ) : (
-                      <FileImage size={21} />
+                      <FileImage size={20} />
                     )}
                   </div>
                   <div>
@@ -583,7 +583,7 @@ export default function MachineHealth({ devices, onBack }) {
           <div className="rm2-compare">
             <div className="rm2-panel-head">
               <div className="rm2-icon-tile rm2-icon-tile-violet violet">
-                <Activity size={21} />
+                <Activity size={20} />
               </div>
               <div>
                 <h4 className="rm2-panel-title">Health Comparison</h4>
