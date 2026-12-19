@@ -24,6 +24,8 @@ import {
   X,
   Store,
   LogOut,
+  ArrowRight,
+  MoreHorizontal,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
@@ -351,69 +353,55 @@ const getDeviceIcon = (category) => {
     });
   };
 
-  const getStatusStyle = (status) => {
+  const getStatusClass = (status) => {
     switch ((status || "").toLowerCase()) {
       case "completed":
-        return "bg-green-50 text-green-700";
+        return "rm2-status completed";
 
       case "in progress":
-        return "bg-orange-50 text-orange-700";
+        return "rm2-status progress";
 
       default:
-        return "bg-blue-50 text-blue-700";
+        return "rm2-status diagnosed";
     }
   };
 
   const renderRepairCard = (repair) => (
-  <article
-    key={repair.id}
-    className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition-shadow"
-  >
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 mb-2">
-          <Smartphone size={19} className="text-blue-600 shrink-0" />
-
-          <h3 className="text-lg font-semibold text-gray-800 break-words">
+    <article key={repair.id} className="rm2-repair-card">
+      <div className="rm2-repair-main">
+        <div>
+          <h3 className="rm2-repair-title">
+            <Smartphone size={19} aria-hidden="true" />
             {repair.device}
           </h3>
+
+          <p className="rm2-repair-problem">{repair.problem}</p>
+
+          <p className="rm2-repair-meta">
+            <Calendar size={15} aria-hidden="true" />
+            {formatDate(repair.created_at)}
+          </p>
         </div>
 
-        <p className="text-gray-600 break-words">
-          {repair.problem}
-        </p>
-
-        <p className="flex items-center gap-2 text-sm text-gray-400 mt-3">
-          <Calendar size={15} />
-          {formatDate(repair.created_at)}
-        </p>
+        <span className={getStatusClass(repair.status)}>
+          {repair.status || "Diagnosed"}
+        </span>
       </div>
 
-      <span
-        className={`rounded-full px-3 py-1 text-sm w-fit shrink-0 ${getStatusStyle(
-          repair.status
-        )}`}
-      >
-        {repair.status || "Diagnosed"}
-      </span>
-    </div>
+      <div className="rm2-repair-foot">
+        <p className="rm2-repair-meta">Repair ID: #{repair.id}</p>
 
-    <div className="border-t mt-4 pt-4 flex flex-wrap justify-between items-center gap-3">
-      <p className="text-sm text-gray-500">
-        Repair ID: #{repair.id}
-      </p>
+        <div className="rm2-repair-actions">
+          <button
+            onClick={() => setSelectedRepair(repair)}
+            className="rm2-btn rm2-btn-secondary"
+          >
+            <Eye size={17} aria-hidden="true" />
+            View Diagnosis
+          </button>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => setSelectedRepair(repair)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
-        >
-          <Eye size={17} />
-          View Diagnosis
-        </button>
-
-        <button
-          onClick={async () => {
+          <button
+            onClick={async () => {
   const confirmed = window.confirm(
     "Are you sure you want to permanently delete this diagnosis?"
   );
@@ -461,427 +449,372 @@ const getDeviceIcon = (category) => {
     window.alert(`Delete failed: ${err.message}`);
   }
 }}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100"
-          title="Delete diagnosis"
-          aria-label={`Delete diagnosis for ${repair.device}`}
-        >
-          <Trash2 size={17} />
-          Delete
-        </button>
+            className="rm2-btn rm2-btn-danger"
+            title="Delete diagnosis"
+            aria-label={`Delete diagnosis for ${repair.device}`}
+          >
+            <Trash2 size={17} aria-hidden="true" />
+            Delete
+          </button>
+        </div>
       </div>
-    </div>
-  </article>
-);
+    </article>
+  );
 
   if (!user) {
     return <Login language={language} onLogin={setUser} />;
   }
 
-  return (
-    <div className="repairmate-app min-h-screen flex">
-      {/* Desktop Sidebar */}
-<aside className="repairmate-sidebar hidden md:flex md:w-64 md:shrink-0 md:flex-col md:p-6">
+  const openHealth = () => {
+    setPage("health");
+    fetchDevices();
+  };
 
-  <div className="rm-brand mb-8">
-    <span className="rm-brand-mark" aria-hidden="true"><Wrench size={20} /></span>
-    <h1 className="text-2xl font-bold text-gray-900">
-      {translate("appName")}
-    </h1>
-  </div>
+  const navItems = [
+    {
+      id: "dashboard",
+      label: translate("dashboard"),
+      Icon: Home,
+      onClick: openDashboard,
+    },
+    {
+      id: "devices",
+      label: translate("myDevices"),
+      Icon: Smartphone,
+      onClick: openDevices,
+    },
+    {
+      id: "history",
+      label: translate("repairHistory"),
+      Icon: History,
+      onClick: openHistory,
+    },
+    {
+      id: "health",
+      label: translate("machineHealth"),
+      Icon: Activity,
+      onClick: openHealth,
+    },
+    {
+      id: "stores",
+      label: "Stores Near Me",
+      Icon: Store,
+      onClick: () => setPage("stores"),
+    },
+  ];
 
-  <nav className="flex-1 space-y-3">
+  const bottomNavItems = [
+    { id: "dashboard", label: "Home", Icon: Home, onClick: openDashboard },
+    { id: "devices", label: "Devices", Icon: Smartphone, onClick: openDevices },
+    { id: "history", label: "History", Icon: History, onClick: openHistory },
+    { id: "health", label: "Health", Icon: Activity, onClick: openHealth },
+  ];
 
-    <button
-      onClick={openDashboard}
-      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-        page === "dashboard"
-          ? "bg-blue-50 text-blue-600"
-          : "hover:bg-gray-100"
-      }`}
-    >
-      <Home size={20} />
-      {translate("dashboard")}
-    </button>
+  const statCards = [
+    {
+      variant: "indigo",
+      label: translate("savedDiagnoses"),
+      value: repairs.length,
+      Icon: Wrench,
+      chipVariant: "blue",
+      chipLabel: translate("aiPowered"),
+      foot: translate("diagnosisRecords"),
+    },
+    {
+      variant: "amber",
+      label: translate("activeRepairs"),
+      value: repairs.filter(
+        (repair) => repair.status?.toLowerCase() === "in progress"
+      ).length,
+      Icon: Activity,
+      chipVariant: "amber",
+      chipLabel: translate("inProgress"),
+      foot: translate("repairsTracked"),
+    },
+    {
+      variant: "emerald",
+      label: translate("completedRepairs"),
+      value: repairs.filter(
+        (repair) => repair.status?.toLowerCase() === "completed"
+      ).length,
+      Icon: CheckCircle2,
+      chipVariant: "green",
+      chipLabel: translate("completed"),
+      foot: translate("repairsFinished"),
+    },
+  ];
 
-    <button
-      onClick={openDevices}
-      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-        page === "devices"
-          ? "bg-blue-50 text-blue-600"
-          : "hover:bg-gray-100"
-      }`}
-    >
-      <Smartphone size={20} />
-      {translate("myDevices")}
-    </button>
-
-    <button
-      onClick={openHistory}
-      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-        page === "history"
-          ? "bg-blue-50 text-blue-600"
-          : "hover:bg-gray-100"
-      }`}
-    >
-      <History size={20} />
-      {translate("repairHistory")}
-    </button>
-
-    <button
-      onClick={() => {
-        setPage("health");
-        fetchDevices();
-      }}
-      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-        page === "health"
-          ? "bg-blue-50 text-blue-600"
-          : "hover:bg-gray-100"
-      }`}
-    >
-      <Activity size={20} />
-      {translate("machineHealth")}
-    </button>
-
-    <button
-      onClick={() => setPage("stores")}
-      className={`flex w-full items-center gap-3 rounded-lg p-3 ${
-        page === "stores"
-          ? "bg-blue-50 text-blue-600"
-          : "hover:bg-gray-100"
-      }`}
-    >
-      <Store size={20} />
-      Stores Near Me
-    </button>
-
-  </nav>
-
-  <div className="mt-auto border-t border-gray-200 pt-4">
-
-    <div className="mb-3 flex items-center gap-3">
-      {user.picture ? (
-        <img
-          src={user.picture}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="h-9 w-9 shrink-0 rounded-full"
-        />
-      ) : (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
-          {(user.name || user.email || "?").charAt(0).toUpperCase()}
-        </div>
-      )}
-
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-gray-900">
-          {user.name || user.email}
-        </p>
-        <p className="truncate text-xs text-gray-500">{user.email}</p>
+  const renderAvatar = () =>
+    user.picture ? (
+      <img
+        src={user.picture}
+        alt=""
+        referrerPolicy="no-referrer"
+        className="rm2-avatar"
+      />
+    ) : (
+      <div className="rm2-avatar" aria-hidden="true">
+        {(user.name || user.email || "?").charAt(0).toUpperCase()}
       </div>
-    </div>
+    );
 
-    <button
-      onClick={handleLogout}
-      className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
-    >
-      <LogOut size={16} />
-      {translate("signOut")}
-    </button>
+  return (
+    <div className="rm2-shell">
+      {/* Desktop Sidebar */}
+      <aside className="rm2-sidebar">
+        <div className="rm2-brand">
+          <span className="rm2-brand-mark" aria-hidden="true">
+            <Wrench size={20} />
+          </span>
+          <div>
+            <h1 className="rm2-brand-name">{translate("appName")}</h1>
+            <p className="rm2-brand-sub">{translate("deviceCareHub")}</p>
+          </div>
+        </div>
 
+        <nav className="rm2-nav" aria-label={translate("appName")}>
+          {navItems.map(({ id, label, Icon, onClick }) => (
+            <button
+              key={id}
+              onClick={onClick}
+              className={`rm2-nav-btn${page === id ? " is-active" : ""}`}
+              aria-current={page === id ? "page" : undefined}
+            >
+              <span className="rm2-nav-icon" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
 
-    <label
-      htmlFor="repairmate-language"
-      className="mb-2 block text-sm font-medium"
-    >
-      {translate("language")}
-    </label>
+        <div className="rm2-side-foot">
+          <div className="rm2-user-card">
+            {renderAvatar()}
+            <div className="rm2-user-meta">
+              <p className="rm2-user-name">{user.name || user.email}</p>
+              <p className="rm2-user-email">{user.email}</p>
+            </div>
+          </div>
 
-    <select
-      id="repairmate-language"
-      value={language}
-      onChange={(e) => changeLanguage(e.target.value)}
-      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-    >
-      <option value="en">🇬🇧 English</option>
-      <option value="hi">🇮🇳 हिन्दी</option>
-      <option value="kn">🟡 ಕನ್ನಡ</option>
-    </select>
+          <button onClick={handleLogout} className="rm2-signout">
+            <LogOut size={16} aria-hidden="true" />
+            {translate("signOut")}
+          </button>
 
-  </div>
+          <div className="rm2-lang">
+            <label htmlFor="repairmate-language" className="rm2-lang-label">
+              {translate("language")}
+            </label>
+            <select
+              id="repairmate-language"
+              value={language}
+              onChange={(e) => changeLanguage(e.target.value)}
+              className="rm2-select"
+            >
+              <option value="en">🇬🇧 English</option>
+              <option value="hi">🇮🇳 हिन्दी</option>
+              <option value="kn">🟡 ಕನ್ನಡ</option>
+            </select>
+          </div>
+        </div>
+      </aside>
 
-</aside>
+      {/* Main column */}
+      <main className="rm2-main">
+        {/* Mobile top bar */}
+        <header className="rm2-topbar">
+          <div className="rm2-topbar-brand">
+            <span className="rm2-brand-mark" aria-hidden="true">
+              <Wrench size={18} />
+            </span>
+            <span className="rm2-brand-name">{translate("appName")}</span>
+          </div>
 
-      {/* Main Content */}
-      <main className="repairmate-main flex-1 min-w-0 p-5 md:p-8">
-                {/* Premium Dashboard */}
+          <div className="rm2-topbar-actions">
+            <button
+              onClick={() => setPage("report")}
+              className="rm2-icon-btn"
+              aria-label={translate("reportIssueButton")}
+              title={translate("reportIssueButton")}
+            >
+              <Plus size={19} aria-hidden="true" />
+            </button>
+            {renderAvatar()}
+          </div>
+        </header>
+
+        {/* Premium Dashboard */}
         {page === "dashboard" && (
-          <div className="rm-dashboard space-y-8">
-            {/* Welcome Header */}
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="mb-2 flex items-center gap-2">
-                  <span className="rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-                    {translate("deviceCareHub")}
-                  </span>
-                  <Sparkles size={15} className="text-indigo-500" />
-                </div>
+          <div className="rm2-page rm2-stagger" key={page}>
+            <section className="rm2-hero">
+              <span className="rm2-hero-orb" aria-hidden="true" />
+              <span className="rm2-hero-orb" aria-hidden="true" />
 
-                <h2 className="text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
+              <div className="rm2-hero-copy">
+                <span className="rm2-chip violet">
+                  <Sparkles size={14} aria-hidden="true" />
+                  {translate("deviceCareHub")}
+                </span>
+
+                <h2 className="rm2-hero-title">
                   {translate("welcome")}
-                  <span className="rm-wave ml-2 inline-block" aria-hidden="true">👋</span>
+                  <span aria-hidden="true"> 👋</span>
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-slate-500 md:text-base">
+                <p className="rm2-hero-sub">
                   {translate("dashboardSubtitle")}
                 </p>
-              </div>
 
-              <button
-                onClick={() => setPage("report")}
-                className="dashboard-primary-button inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold text-white"
-              >
-                <Plus size={19} />
-                {translate("reportIssueButton")}
-              </button>
-            </div>
+                <div className="rm2-hero-actions">
+                  <button
+                    onClick={() => setPage("report")}
+                    className="rm2-btn rm2-btn-primary"
+                  >
+                    <Plus size={19} aria-hidden="true" />
+                    {translate("reportIssueButton")}
+                  </button>
 
-            {/* Dashboard Statistics */}
-            <div className="rm-stat-grid grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {/* Saved Diagnoses */}
-              <article className="dashboard-stat-card group">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-slate-500">
-                      {translate("savedDiagnoses")}
-                    </p>
-
-                    <h3 className="mt-4 text-4xl font-bold tracking-tight text-slate-900">
-                      {repairs.length}
-                    </h3>
-                  </div>
-
-                  <div className="dashboard-icon dashboard-icon-indigo">
-                    <Wrench size={23} />
-                  </div>
+                  <button
+                    onClick={openHistory}
+                    className="rm2-btn rm2-btn-secondary"
+                  >
+                    <History size={18} aria-hidden="true" />
+                    {translate("repairHistory")}
+                  </button>
                 </div>
-
-                <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
-                  <span className="text-xs font-semibold text-indigo-600">
-                    {translate("aiPowered")}
-                  </span>
-
-                  <span className="text-xs text-slate-400">
-                    {translate("diagnosisRecords")}
-                  </span>
-                </div>
-              </article>
-
-              {/* Active Repairs */}
-              <article className="dashboard-stat-card group">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-slate-500">
-                      {translate("activeRepairs")}
-                    </p>
-
-                    <h3 className="mt-4 text-4xl font-bold tracking-tight text-slate-900">
-                      {
-                        repairs.filter(
-                          (repair) =>
-                            repair.status?.toLowerCase() === "in progress"
-                        ).length
-                      }
-                    </h3>
-                  </div>
-
-                  <div className="dashboard-icon dashboard-icon-amber">
-                    <Activity size={23} />
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
-                  <span className="text-xs font-semibold text-amber-600">
-                    {translate("inProgress")}
-                  </span>
-
-                  <span className="text-xs text-slate-400">
-                    {translate("repairsTracked")}
-                  </span>
-                </div>
-              </article>
-
-              {/* Completed Repairs */}
-              <article className="dashboard-stat-card group sm:col-span-2 xl:col-span-1">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-slate-500">
-                      {translate("completedRepairs")}
-                    </p>
-
-                    <h3 className="mt-4 text-4xl font-bold tracking-tight text-slate-900">
-                      {
-                        repairs.filter(
-                          (repair) =>
-                            repair.status?.toLowerCase() === "completed"
-                        ).length
-                      }
-                    </h3>
-                  </div>
-
-                  <div className="dashboard-icon dashboard-icon-emerald">
-                    <CheckCircle2 size={23} />
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">
-                  <span className="text-xs font-semibold text-emerald-600">
-                    {translate("completed")}
-                  </span>
-
-                  <span className="text-xs text-slate-400">
-                    {translate("repairsFinished")}
-                  </span>
-                </div>
-              </article>
-            </div>
-
-            {/* Recent Repairs */}
-            <section className="dashboard-panel">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600">
-                    <Wrench size={21} />
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900">
-                      {translate("recentRepairs")}
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      {translate("recentRepairsSubtitle")}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={openHistory}
-                  className="dashboard-view-all inline-flex items-center justify-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold sm:self-auto"
-                >
-                  {translate("viewAll")}
-                  <ArrowLeft
-                    size={15}
-                    className="rotate-180"
-                  />
-                </button>
-              </div>
-
-              <div className="mt-6">
-                {loading && (
-                  <div className="dashboard-empty-state">
-                    <RefreshCw
-                      size={27}
-                      className="mx-auto mb-3 animate-spin text-indigo-500"
-                    />
-
-                    <p className="font-medium text-slate-700">
-                      {translate("loadingRepairs")}
-                    </p>
-                  </div>
-                )}
-
-                {!loading && error && (
-                  <div className="rounded-xl border border-red-100 bg-red-50 p-5">
-                    <div className="flex items-start gap-3 text-red-700">
-                      <AlertCircle size={21} className="mt-0.5 shrink-0" />
-
-                      <div>
-                        <p className="font-semibold">
-                          {translate("unableLoadRepairs")}
-                        </p>
-
-                        <p className="mt-1 text-sm">
-                          {error}
-                        </p>
-
-                        <button
-                          onClick={fetchHistory}
-                          className="mt-3 text-sm font-semibold underline"
-                        >
-                          {translate("tryAgain")}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {!loading && !error && repairs.length === 0 && (
-                  <div className="dashboard-empty-state">
-                    <div className="dashboard-empty-icon">
-                      <Wrench size={29} />
-                    </div>
-
-                    <h4 className="mt-5 text-lg font-semibold text-slate-800">
-                      {translate("workspaceReady")}
-                    </h4>
-
-                    <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
-                      Start by reporting a device problem. RepairMate will
-                      generate an AI-assisted diagnosis that you can save
-                      and revisit later.
-                    </p>
-
-                    <button
-                      onClick={() => setPage("report")}
-                      className="dashboard-secondary-button mt-5 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
-                    >
-                      <Plus size={17} />
-                      Diagnose your first issue
-                    </button>
-                  </div>
-                )}
-
-                {!loading && !error && repairs.length > 0 && (
-                  <div className="space-y-4">
-                    {repairs.slice(0, 3).map(renderRepairCard)}
-                  </div>
-                )}
               </div>
             </section>
 
-            {/* Quick Actions */}
-            <section className="dashboard-quick-actions">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                  {translate("quickAccess")}
-                </p>
+            {/* Dashboard Statistics */}
+            <div className="rm2-stat-grid">
+              {statCards.map(
+                ({ variant, label, value, Icon, chipVariant, chipLabel, foot }) => (
+                  <article key={label} className={`rm2-stat ${variant}`}>
+                    <div className="rm2-stat-top">
+                      <div>
+                        <p className="rm2-stat-label">{label}</p>
+                        <h3 className="rm2-stat-num">{value}</h3>
+                      </div>
 
-                <h3 className="mt-2 text-lg font-bold text-slate-900">
-                  {translate("manageDevices")}
-                </h3>
+                      <span className="rm2-stat-icon" aria-hidden="true">
+                        <Icon size={23} />
+                      </span>
+                    </div>
 
-                <p className="mt-1 text-sm text-slate-500">
-                  {translate("manageDevicesDescription")}
-                </p>
-              </div>
+                    <div className="rm2-stat-foot">
+                      <span className={`rm2-chip ${chipVariant}`}>
+                        {chipLabel}
+                      </span>
+                      <span>{foot}</span>
+                    </div>
+                  </article>
+                )
+              )}
+            </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <button
-                  onClick={openDevices}
-                  className="dashboard-action-button"
-                >
-                  <Smartphone size={19} />
-                  {translate("myDevices")}
-                  <ArrowLeft size={15} className="rotate-180" />
-                </button>
+            {/* Recent Repairs */}
+            <section className="rm2-panel">
+              <div className="rm2-panel-head">
+                <div>
+                  <h3 className="rm2-panel-title">
+                    {translate("recentRepairs")}
+                  </h3>
+                  <p className="rm2-panel-sub">
+                    {translate("recentRepairsSubtitle")}
+                  </p>
+                </div>
 
                 <button
                   onClick={openHistory}
-                  className="dashboard-action-button"
+                  className="rm2-btn rm2-btn-ghost"
                 >
-                  <History size={19} />
-                  Repair History
-                  <ArrowLeft size={15} className="rotate-180" />
+                  {translate("viewAll")}
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+              </div>
+
+              {loading && (
+                <div className="rm2-empty">
+                  <span className="rm2-empty-icon" aria-hidden="true">
+                    <RefreshCw size={27} />
+                  </span>
+                  <p>{translate("loadingRepairs")}</p>
+                </div>
+              )}
+
+              {!loading && error && (
+                <div className="rm2-alert-error" role="alert">
+                  <AlertCircle size={21} aria-hidden="true" />
+                  <div>
+                    <p>
+                      <strong>{translate("unableLoadRepairs")}</strong>
+                    </p>
+                    <p>{error}</p>
+                    <button
+                      onClick={fetchHistory}
+                      className="rm2-btn rm2-btn-ghost"
+                    >
+                      {translate("tryAgain")}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!loading && !error && repairs.length === 0 && (
+                <div className="rm2-empty">
+                  <span className="rm2-empty-icon" aria-hidden="true">
+                    <Wrench size={29} />
+                  </span>
+
+                  <h4>{translate("workspaceReady")}</h4>
+
+                  <p>
+                    Start by reporting a device problem. RepairMate will
+                    generate an AI-assisted diagnosis that you can save
+                    and revisit later.
+                  </p>
+
+                  <button
+                    onClick={() => setPage("report")}
+                    className="rm2-btn rm2-btn-primary"
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                    Diagnose your first issue
+                  </button>
+                </div>
+              )}
+
+              {!loading && !error && repairs.length > 0 && (
+                <div className="rm2-repair-list">
+                  {repairs.slice(0, 3).map(renderRepairCard)}
+                </div>
+              )}
+            </section>
+
+            {/* Quick Actions */}
+            <section>
+              <p className="rm2-eyebrow">{translate("quickAccess")}</p>
+              <h3 className="rm2-panel-title">{translate("manageDevices")}</h3>
+              <p className="rm2-sub">
+                {translate("manageDevicesDescription")}
+              </p>
+
+              <div className="rm2-quick-grid">
+                <button onClick={openDevices} className="rm2-quick-tile">
+                  <span className="rm2-quick-icon" aria-hidden="true">
+                    <Smartphone size={21} />
+                  </span>
+                  <span>{translate("myDevices")}</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+
+                <button onClick={openHistory} className="rm2-quick-tile">
+                  <span className="rm2-quick-icon" aria-hidden="true">
+                    <History size={21} />
+                  </span>
+                  <span>Repair History</span>
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
             </section>
@@ -890,58 +823,42 @@ const getDeviceIcon = (category) => {
 
         {/* Repair History */}
         {page === "history" && (
-          <>
-            <button
-              onClick={openDashboard}
-              className="flex items-center gap-2 text-gray-600 hover:text-blue-600 mb-6"
-            >
-              <ArrowLeft size={20} />
+          <div className="rm2-page rm2-stagger" key={page}>
+            <button onClick={openDashboard} className="rm2-back">
+              <ArrowLeft size={20} aria-hidden="true" />
               Back to Dashboard
             </button>
 
             {selectedRepair ? (
-              <section className="bg-white rounded-xl shadow-sm p-6 md:p-8">
+              <section className="rm2-panel">
                 <button
                   onClick={() => setSelectedRepair(null)}
-                  className="flex items-center gap-2 text-blue-600 hover:text-blue-800 mb-6"
+                  className="rm2-back"
                 >
-                  <ArrowLeft size={18} />
+                  <ArrowLeft size={18} aria-hidden="true" />
                   Back to Repair History
                 </button>
 
-                <div className="border-b pb-5 mb-6">
-                  <p className="text-sm text-blue-600 font-medium mb-2">
-                    Repair #{selectedRepair.id}
-                  </p>
+                <p className="rm2-eyebrow">Repair #{selectedRepair.id}</p>
 
-                  <h2 className="text-3xl font-bold text-gray-800">
-                    {selectedRepair.device}
-                  </h2>
+                <h2 className="rm2-hero-title">{selectedRepair.device}</h2>
 
-                  <p className="text-gray-600 mt-3">
-                    {selectedRepair.problem}
-                  </p>
+                <p className="rm2-sub">{selectedRepair.problem}</p>
 
-                  <div className="flex flex-wrap items-center gap-3 mt-4">
-                    <span
-                      className={`rounded-full px-3 py-1 text-sm ${getStatusStyle(
-                        selectedRepair.status
-                      )}`}
-                    >
-                      {selectedRepair.status || "Diagnosed"}
-                    </span>
+                <div className="rm2-repair-meta">
+                  <span className={getStatusClass(selectedRepair.status)}>
+                    {selectedRepair.status || "Diagnosed"}
+                  </span>
 
-                    <span className="text-sm text-gray-500">
-                      {formatDate(selectedRepair.created_at)}
-                    </span>
-                  </div>
+                  <span className="rm2-chip blue">
+                    <Calendar size={14} aria-hidden="true" />
+                    {formatDate(selectedRepair.created_at)}
+                  </span>
                 </div>
 
-                <h3 className="text-xl font-semibold mb-4">
-                  AI Diagnosis
-                </h3>
+                <h3 className="rm2-panel-title">AI Diagnosis</h3>
 
-                <div className="prose prose-sm sm:prose-base max-w-none prose-headings:text-gray-800 prose-a:text-blue-600 prose-table:block prose-table:overflow-x-auto">
+                <div className="rm2-markdown">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
                     {selectedRepair.diagnosis || "No diagnosis available."}
                   </ReactMarkdown>
@@ -949,509 +866,469 @@ const getDeviceIcon = (category) => {
               </section>
             ) : (
               <>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+                <div className="rm2-page-head">
                   <div>
-                    <h2 className="text-3xl font-bold text-gray-800">
-                      Repair History
-                    </h2>
-
-                    <p className="text-gray-500 mt-2">
+                    <p className="rm2-eyebrow">
+                      {translate("repairHistory")}
+                    </p>
+                    <h2>Repair History</h2>
+                    <p className="rm2-sub">
                       View your previously generated AI diagnoses.
                     </p>
                   </div>
 
-                  <button
-                    onClick={fetchHistory}
-                    disabled={loading}
-                    className="flex items-center justify-center gap-2 bg-white border px-4 py-3 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      size={18}
-                      className={loading ? "animate-spin" : ""}
-                    />
-                    Refresh
-                  </button>
+                  <div className="rm2-head-actions">
+                    <button
+                      onClick={fetchHistory}
+                      disabled={loading}
+                      className="rm2-btn rm2-btn-secondary"
+                    >
+                      <RefreshCw size={18} aria-hidden="true" />
+                      Refresh
+                    </button>
+                  </div>
                 </div>
 
                 {loading && (
-                  <div className="bg-white rounded-xl p-10 text-center text-gray-500">
-                    Loading repair history...
+                  <div className="rm2-empty">
+                    <span className="rm2-empty-icon" aria-hidden="true">
+                      <RefreshCw size={27} />
+                    </span>
+                    <p>Loading repair history...</p>
                   </div>
                 )}
 
                 {!loading && error && (
-                  <div className="bg-white rounded-xl p-6">
-                    <div className="flex items-start gap-3 text-red-600">
-                      <AlertCircle size={22} className="shrink-0" />
+                  <div className="rm2-alert-error" role="alert">
+                    <AlertCircle size={22} aria-hidden="true" />
+                    <div>
                       <p>{error}</p>
+                      <button
+                        onClick={fetchHistory}
+                        className="rm2-btn rm2-btn-secondary"
+                      >
+                        Try again
+                      </button>
                     </div>
-
-                    <button
-                      onClick={fetchHistory}
-                      className="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-                    >
-                      Try again
-                    </button>
                   </div>
                 )}
 
                 {!loading && !error && repairs.length === 0 && (
-                  <div className="bg-white rounded-xl shadow-sm p-12 text-center">
-                    <History
-                      size={44}
-                      className="mx-auto text-gray-300 mb-4"
-                    />
+                  <div className="rm2-empty">
+                    <span className="rm2-empty-icon" aria-hidden="true">
+                      <History size={29} />
+                    </span>
 
-                    <h3 className="text-xl font-semibold text-gray-800">
-                      No repair history yet
-                    </h3>
+                    <h3>No repair history yet</h3>
 
-                    <p className="text-gray-500 mt-2 mb-6">
-                      Your AI diagnoses will appear here after you report a device problem.
+                    <p>
+                      Your AI diagnoses will appear here after you report a
+                      device problem.
                     </p>
 
                     <button
                       onClick={() => setPage("report")}
-                      className="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-lg hover:bg-blue-700"
+                      className="rm2-btn rm2-btn-primary"
                     >
-                      <Plus size={19} />
+                      <Plus size={19} aria-hidden="true" />
                       Report an Issue
                     </button>
                   </div>
                 )}
 
                 {!loading && !error && repairs.length > 0 && (
-                  <div className="space-y-4">
-                    <p className="text-sm text-gray-500">
+                  <>
+                    <p className="rm2-count-line">
                       {repairs.length} saved{" "}
                       {repairs.length === 1 ? "diagnosis" : "diagnoses"}
                     </p>
 
-                    {repairs.map(renderRepairCard)}
-                  </div>
+                    <div className="rm2-repair-list">
+                      {repairs.map(renderRepairCard)}
+                    </div>
+                  </>
                 )}
               </>
             )}
-          </>
+          </div>
         )}
 
         {/* Report Issue */}
         {page === "report" && (
-          <ReportIssue language={language} onBack={openDashboard} />
+          <div className="rm2-page rm2-stagger" key={page}>
+            <ReportIssue language={language} onBack={openDashboard} />
+          </div>
         )}
 
         {/* My Devices */}
-{page === "devices" && (
-  <>
-    <button
-      onClick={openDashboard}
-      className="mb-6 flex items-center gap-2 text-gray-600 hover:text-blue-600"
-    >
-      <ArrowLeft size={20} />
-      Back to Dashboard
-    </button>
+        {page === "devices" && (
+          <div className="rm2-page rm2-stagger" key={page}>
+            <button onClick={openDashboard} className="rm2-back">
+              <ArrowLeft size={20} aria-hidden="true" />
+              Back to Dashboard
+            </button>
 
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 className="text-3xl font-bold text-gray-800">
-          {translate("myDevices")}
-        </h2>
-
-        <p className="mt-2 text-gray-500">
-          Register and manage all your electronic devices.
-        </p>
-      </div>
-
-      <button
-        onClick={() => {
-          setShowAddDevice((current) => !current);
-          setDevicesError("");
-          setDeviceMessage("");
-        }}
-        className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-white hover:bg-blue-700"
-      >
-        {showAddDevice ? <X size={20} /> : <Plus size={20} />}
-        {showAddDevice ? "Cancel" : "Add Device"}
-      </button>
-    </div>
-
-    {deviceMessage && (
-      <div className="rm-alert-success mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-green-700" role="status">
-        {deviceMessage}
-      </div>
-    )}
-
-    {devicesError && (
-      <div className="rm-alert-error mb-5 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700" role="alert">
-        <AlertCircle size={20} className="mt-0.5 shrink-0" />
-        <p>{devicesError}</p>
-      </div>
-    )}
-
-    {/* Add Device Form */}
-    {showAddDevice && (
-      <form
-        onSubmit={handleAddDevice}
-        className="rm-result mb-8 space-y-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
-      >
-        <h3 className="text-xl font-semibold text-gray-800">
-          {translate("registerNewDevice")}
-        </h3>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              {translate("deviceCategoryLabel")}
-            </label>
-
-            <select
-              value={deviceForm.category}
-              onChange={(event) =>
-                handleDeviceCategoryChange(event.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
-            >
-              {Object.keys(deviceCategories).map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Brand
-            </label>
-
-            <select
-              value={deviceForm.brand}
-              onChange={(event) =>
-                setDeviceForm((current) => ({
-                  ...current,
-                  brand: event.target.value,
-                }))
-              }
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
-            >
-              {(deviceCategories[deviceForm.category] || []).map((brand) => (
-                <option key={brand} value={brand}>
-                  {brand}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              {translate("deviceModel")}
-            </label>
-
-            <input
-              type="text"
-              value={deviceForm.model}
-              onChange={(event) =>
-                setDeviceForm((current) => ({
-                  ...current,
-                  model: event.target.value,
-                }))
-              }
-              placeholder="e.g. iPhone 15, MacBook Air M4"
-              maxLength={150}
-              required
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              {translate("nicknameOptional")}
-            </label>
-
-            <input
-              type="text"
-              value={deviceForm.nickname}
-              onChange={(event) =>
-                setDeviceForm((current) => ({
-                  ...current,
-                  nickname: event.target.value,
-                }))
-              }
-              placeholder="e.g. My personal laptop"
-              maxLength={100}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={savingDevice}
-          className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          <Plus size={18} />
-          {savingDevice ? "Saving Device..." : "Register Device"}
-        </button>
-      </form>
-    )}
-
-    {/* Device List */}
-    {devicesLoading ? (
-      <div className="rounded-xl bg-white p-12 text-center text-gray-500">
-        <RefreshCw size={28} className="mx-auto mb-3 animate-spin" />
-        {translate("loadingDevices")}
-      </div>
-    ) : devices.length === 0 ? (
-      <div className="rounded-2xl border border-gray-200 bg-white px-6 py-16 text-center shadow-sm">
-        <Smartphone size={48} className="mx-auto mb-4 text-gray-300" />
-
-        <h3 className="text-xl font-semibold text-gray-800">
-          {translate("noDevicesTitle")}
-        </h3>
-
-        <p className="mx-auto mt-2 max-w-md text-gray-500">
-          Add your smartphone, laptop, tablet, or another electronic device
-          to start building your personal device collection.
-        </p>
-
-        <button
-          onClick={() => setShowAddDevice(true)}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-white hover:bg-blue-700"
-        >
-          <Plus size={19} />
-          {translate("addFirstDevice")}
-        </button>
-      </div>
-    ) : (
-      <>
-        <div className="mb-4 flex items-center justify-between">
-          <p className="text-sm text-gray-500">
-            {devices.length} registered{" "}
-            {devices.length === 1 ? "device" : "devices"}
-          </p>
-
-          <button
-            onClick={fetchDevices}
-            className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800"
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {devices.map((device) => {
-            const DeviceIcon = getDeviceIcon(device.category);
-
-            return (
-              <article
-                key={device.id}
-                className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-              >
-                <div className="mb-5 flex items-start justify-between">
-                  <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-                    <DeviceIcon size={27} />
-                  </div>
-
-                  <button
-                    onClick={() => handleDeleteDevice(device.id)}
-                    title="Remove device"
-                    aria-label={`Remove ${device.model}`}
-                    className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 size={19} />
-                  </button>
-                </div>
-
-                <p className="text-sm font-medium text-blue-600">
-                  {device.category}
+            <div className="rm2-page-head">
+              <div>
+                <p className="rm2-eyebrow">{translate("deviceCareHub")}</p>
+                <h2>{translate("myDevices")}</h2>
+                <p className="rm2-sub">
+                  Register and manage all your electronic devices.
                 </p>
+              </div>
 
-                <h3 className="mt-1 break-words text-xl font-bold text-gray-800">
-                  {device.nickname || device.model}
+              <div className="rm2-head-actions">
+                <button
+                  onClick={() => {
+                    setShowAddDevice((current) => !current);
+                    setDevicesError("");
+                    setDeviceMessage("");
+                  }}
+                  className="rm2-btn rm2-btn-primary"
+                >
+                  {showAddDevice ? (
+                    <X size={20} aria-hidden="true" />
+                  ) : (
+                    <Plus size={20} aria-hidden="true" />
+                  )}
+                  {showAddDevice ? "Cancel" : "Add Device"}
+                </button>
+              </div>
+            </div>
+
+            {deviceMessage && (
+              <div className="rm2-alert-success" role="status">
+                <CheckCircle2 size={20} aria-hidden="true" />
+                <p>{deviceMessage}</p>
+              </div>
+            )}
+
+            {devicesError && (
+              <div className="rm2-alert-error" role="alert">
+                <AlertCircle size={20} aria-hidden="true" />
+                <p>{devicesError}</p>
+              </div>
+            )}
+
+            {/* Add Device Form */}
+            {showAddDevice && (
+              <form onSubmit={handleAddDevice} className="rm2-form-card">
+                <h3 className="rm2-panel-title">
+                  {translate("registerNewDevice")}
                 </h3>
 
-                <p className="mt-2 text-gray-500">
-                  {device.brand} · {device.model}
-                </p>
+                <div className="rm2-grid-2">
+                  <div className="rm2-field">
+                    <label
+                      htmlFor="device-category"
+                      className="rm2-label"
+                    >
+                      {translate("deviceCategoryLabel")}
+                    </label>
 
-                <p className="mt-3 text-xs text-gray-400">
-                  Registered {formatDate(device.created_at)}
+                    <select
+                      id="device-category"
+                      value={deviceForm.category}
+                      onChange={(event) =>
+                        handleDeviceCategoryChange(event.target.value)
+                      }
+                      className="rm2-select"
+                    >
+                      {Object.keys(deviceCategories).map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="rm2-field">
+                    <label htmlFor="device-brand" className="rm2-label">
+                      Brand
+                    </label>
+
+                    <select
+                      id="device-brand"
+                      value={deviceForm.brand}
+                      onChange={(event) =>
+                        setDeviceForm((current) => ({
+                          ...current,
+                          brand: event.target.value,
+                        }))
+                      }
+                      className="rm2-select"
+                    >
+                      {(deviceCategories[deviceForm.category] || []).map(
+                        (brand) => (
+                          <option key={brand} value={brand}>
+                            {brand}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="rm2-field">
+                    <label htmlFor="device-model" className="rm2-label">
+                      {translate("deviceModel")}
+                    </label>
+
+                    <input
+                      id="device-model"
+                      type="text"
+                      value={deviceForm.model}
+                      onChange={(event) =>
+                        setDeviceForm((current) => ({
+                          ...current,
+                          model: event.target.value,
+                        }))
+                      }
+                      placeholder="e.g. iPhone 15, MacBook Air M4"
+                      maxLength={150}
+                      required
+                      className="rm2-input"
+                    />
+                  </div>
+
+                  <div className="rm2-field">
+                    <label htmlFor="device-nickname" className="rm2-label">
+                      {translate("nicknameOptional")}
+                    </label>
+
+                    <input
+                      id="device-nickname"
+                      type="text"
+                      value={deviceForm.nickname}
+                      onChange={(event) =>
+                        setDeviceForm((current) => ({
+                          ...current,
+                          nickname: event.target.value,
+                        }))
+                      }
+                      placeholder="e.g. My personal laptop"
+                      maxLength={100}
+                      className="rm2-input"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingDevice}
+                  className="rm2-btn rm2-btn-primary"
+                >
+                  <Plus size={18} aria-hidden="true" />
+                  {savingDevice ? "Saving Device..." : "Register Device"}
+                </button>
+              </form>
+            )}
+
+            {/* Device List */}
+            {devicesLoading ? (
+              <div className="rm2-empty">
+                <span className="rm2-empty-icon" aria-hidden="true">
+                  <RefreshCw size={28} />
+                </span>
+                <p>{translate("loadingDevices")}</p>
+              </div>
+            ) : devices.length === 0 ? (
+              <div className="rm2-empty">
+                <span className="rm2-empty-icon" aria-hidden="true">
+                  <Smartphone size={29} />
+                </span>
+
+                <h3>{translate("noDevicesTitle")}</h3>
+
+                <p>
+                  Add your smartphone, laptop, tablet, or another electronic
+                  device to start building your personal device collection.
                 </p>
 
                 <button
-                  onClick={() => setPage("report")}
-                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 font-medium text-blue-700 transition hover:bg-blue-100"
+                  onClick={() => setShowAddDevice(true)}
+                  className="rm2-btn rm2-btn-primary"
                 >
-                  <Wrench size={17} />
-                  Report an Issue
+                  <Plus size={19} aria-hidden="true" />
+                  {translate("addFirstDevice")}
                 </button>
-              </article>
-            );
-          })}
-        </div>
-      </>
-    )}
-  </>
-)}
-{/* Machine Health Monitoring */}
-{page === "health" && (
-  <MachineHealth
-  devices={devices}
-  onBack={openDashboard}
-  language={language}
-/>
-)}
-{/* Stores Near Me */}
-{page === "stores" && (
-  <section>
-    <button
-      onClick={openDashboard}
-      className="mb-6 flex items-center gap-2 text-gray-600 hover:text-blue-600"
-    >
-      <ArrowLeft size={20} />
-      Back to Dashboard
-    </button>
+              </div>
+            ) : (
+              <>
+                <div className="rm2-count-line">
+                  <span>
+                    {devices.length} registered{" "}
+                    {devices.length === 1 ? "device" : "devices"}
+                  </span>
 
-    <div className="mb-8">
-      <h2 className="text-3xl font-bold text-gray-800">
-        Stores Near Me
-      </h2>
+                  <button
+                    onClick={fetchDevices}
+                    className="rm2-btn rm2-btn-ghost"
+                  >
+                    <RefreshCw size={16} aria-hidden="true" />
+                    Refresh
+                  </button>
+                </div>
 
-      <p className="mt-2 text-gray-500">
-        Find nearby device repair stores.
-      </p>
-    </div>
+                <div className="rm2-device-grid">
+                  {devices.map((device) => {
+                    const DeviceIcon = getDeviceIcon(device.category);
 
-        <StoresNearMe apiUrl={API_URL} />
-  </section>
-)}
+                    return (
+                      <article key={device.id} className="rm2-device-card">
+                        <div className="rm2-device-top">
+                          <span
+                            className="rm2-device-icon"
+                            aria-hidden="true"
+                          >
+                            <DeviceIcon size={27} />
+                          </span>
+
+                          <button
+                            onClick={() => handleDeleteDevice(device.id)}
+                            title="Remove device"
+                            aria-label={`Remove ${device.model}`}
+                            className="rm2-icon-btn"
+                          >
+                            <Trash2 size={19} aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <span className="rm2-device-cat">
+                          {device.category}
+                        </span>
+
+                        <h3 className="rm2-device-name">
+                          {device.nickname || device.model}
+                        </h3>
+
+                        <p className="rm2-device-meta">
+                          {device.brand} · {device.model}
+                        </p>
+
+                        <p className="rm2-device-meta">
+                          Registered {formatDate(device.created_at)}
+                        </p>
+
+                        <button
+                          onClick={() => setPage("report")}
+                          className="rm2-btn rm2-btn-secondary rm2-btn-block"
+                        >
+                          <Wrench size={17} aria-hidden="true" />
+                          Report an Issue
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Machine Health Monitoring */}
+        {page === "health" && (
+          <div className="rm2-page rm2-stagger" key={page}>
+            <MachineHealth
+              devices={devices}
+              onBack={openDashboard}
+              language={language}
+            />
+          </div>
+        )}
+
+        {/* Stores Near Me */}
+        {page === "stores" && (
+          <div className="rm2-page rm2-stagger" key={page}>
+            <button onClick={openDashboard} className="rm2-back">
+              <ArrowLeft size={20} aria-hidden="true" />
+              Back to Dashboard
+            </button>
+
+            <div className="rm2-page-head">
+              <div>
+                <p className="rm2-eyebrow">{translate("deviceCareHub")}</p>
+                <h2>Stores Near Me</h2>
+                <p className="rm2-sub">
+                  Find nearby device repair stores.
+                </p>
+              </div>
+            </div>
+
+            <StoresNearMe apiUrl={API_URL} />
+          </div>
+        )}
       </main>
+
       {/* Mobile Bottom Navigation */}
-<nav className="mobile-bottom-nav md:hidden">
+      <nav className="rm2-bottomnav" aria-label={translate("appName")}>
+        {bottomNavItems.map(({ id, label, Icon, onClick }) => (
+          <button
+            key={id}
+            onClick={onClick}
+            className={`rm2-bottom-btn${page === id ? " is-active" : ""}`}
+            aria-current={page === id ? "page" : undefined}
+          >
+            <Icon size={21} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
 
-  <button
-    onClick={openDashboard}
-    className={page === "dashboard" ? "active" : ""}
-  >
-    <Home size={21} />
-    <span>Home</span>
-  </button>
+        <button
+          onClick={() => setShowMobileMore(!showMobileMore)}
+          className={`rm2-bottom-btn${
+            showMobileMore || page === "stores" ? " is-active" : ""
+          }`}
+          aria-expanded={showMobileMore}
+        >
+          <MoreHorizontal size={21} aria-hidden="true" />
+          <span>More</span>
+        </button>
+      </nav>
 
-  <button
-    onClick={openDevices}
-    className={page === "devices" ? "active" : ""}
-  >
-    <Smartphone size={21} />
-    <span>Devices</span>
-  </button>
+      {showMobileMore && (
+        <div className="rm2-more-sheet">
+          <button
+            onClick={() => {
+              setPage("stores");
+              setShowMobileMore(false);
+            }}
+            className="rm2-more-btn"
+          >
+            <Store size={18} aria-hidden="true" />
+            Stores Near Me
+          </button>
 
-  <button
-    onClick={openHistory}
-    className={page === "history" ? "active" : ""}
-  >
-    <History size={21} />
-    <span>History</span>
-  </button>
+          <div className="rm2-lang">
+            <label
+              htmlFor="repairmate-language-mobile"
+              className="rm2-lang-label"
+            >
+              {translate("language")}
+            </label>
+            <select
+              id="repairmate-language-mobile"
+              value={language}
+              onChange={(e) => changeLanguage(e.target.value)}
+              className="rm2-select"
+            >
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+              <option value="kn">ಕನ್ನಡ</option>
+            </select>
+          </div>
 
-  <button
-    onClick={() => {
-      setPage("health");
-      fetchDevices();
-    }}
-    className={page === "health" ? "active" : ""}
-  >
-    <Activity size={21} />
-    <span>Health</span>
-  </button>
-
-  <button
-    onClick={() => setShowMobileMore(!showMobileMore)}
-    className={showMobileMore || page === "stores" ? "active" : ""}
-  >
-    <Store size={21} />
-    <span>More</span>
-  </button>
-
-</nav>
-
-{showMobileMore && (
-  <div
-    className="rm-mobile-more md:hidden"
-    style={{
-      position: "fixed",
-      bottom: "85px",
-      right: "12px",
-      width: "210px",
-      background: "#ffffff",
-      border: "1px solid #e5e7eb",
-      borderRadius: "16px",
-      padding: "12px",
-      boxShadow: "0 8px 30px rgba(0,0,0,0.15)",
-      zIndex: 10001,
-      display: "flex",
-      flexDirection: "column",
-      gap: "10px"
-    }}
-  >
-    <button
-      onClick={() => {
-        setPage("stores");
-        setShowMobileMore(false);
-      }}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        padding: "12px",
-        width: "100%",
-        borderRadius: "10px",
-        background: "#f5f5ff",
-        color: "#3730a3"
-      }}
-    >
-      <Store size={18} />
-      Stores Near Me
-    </button>
-
-    <button
-      onClick={() => {
-        setShowMobileMore(false);
-        handleLogout();
-      }}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        padding: "12px",
-        width: "100%",
-        borderRadius: "10px",
-        background: "#fef2f2",
-        color: "#b91c1c"
-      }}
-    >
-      <LogOut size={18} />
-      {translate("signOut")}
-    </button>
-
-    <select
-      value={language}
-      onChange={(e) => changeLanguage(e.target.value)}
-      style={{
-        width: "100%",
-        padding: "12px",
-        border: "1px solid #e5e7eb",
-        borderRadius: "10px",
-        background: "white",
-        color: "#111827"
-      }}
-    >
-      <option value="en">English</option>
-      <option value="hi">हिन्दी</option>
-      <option value="kn">ಕನ್ನಡ</option>
-    </select>
-  </div>
-)}
+          <button
+            onClick={() => {
+              setShowMobileMore(false);
+              handleLogout();
+            }}
+            className="rm2-more-btn danger"
+          >
+            <LogOut size={18} aria-hidden="true" />
+            {translate("signOut")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

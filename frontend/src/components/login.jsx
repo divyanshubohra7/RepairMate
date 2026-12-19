@@ -10,6 +10,10 @@ import {
   Lock,
   User,
   ArrowRight,
+  Sparkles,
+  Activity,
+  Languages,
+  CheckCircle2,
 } from "lucide-react";
 
 import { t } from "../i18n/translations";
@@ -135,343 +139,456 @@ export default function Login({ language, onLogin }) {
     }
   }
 
-  const inputClass =
-    "w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-11 text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100";
-
   return (
-    <main className="rm-login flex min-h-screen items-center justify-center bg-slate-50 p-4">
+    <main className="rm2-login">
 
-      <section className="rm-login-card w-full max-w-md rounded-3xl border border-gray-200 bg-white p-7 shadow-xl sm:p-9">
+      {/* SHOWCASE PANEL */}
 
-        {/* LOGO */}
+      <section className="rm2-login-showcase">
 
-        <div className="mb-6 flex justify-center">
+        <div className="rm2-showcase-top">
 
-          <div className="rm-logo flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200">
+          <div className="rm2-brand">
 
-            <Wrench size={30} />
+            <span className="rm2-brand-mark">
+              <Wrench size={22} />
+            </span>
+
+            <span>
+              <span className="rm2-brand-name">RepairMate</span>
+              <span className="rm2-brand-sub">
+                Smart device repair assistant
+              </span>
+            </span>
 
           </div>
 
         </div>
 
-        {/* HEADING */}
+        <div className="rm2-showcase-body">
 
-        <div className="mb-7 text-center">
+          <span className="rm2-chip rm2-showcase-eyebrow">
+            <Sparkles size={14} />
+            AI-POWERED DEVICE CARE
+          </span>
 
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-
-            RepairMate
-
+          <h1 className="rm2-showcase-title">
+            <span>Diagnose it.</span>
+            <span>Fix it.</span>
+            <span>Track it.</span>
           </h1>
 
-          <p className="mt-2 text-sm text-gray-500">
-
-            {translate("tagline")}
-
+          <p className="rm2-showcase-text">
+            {translate("tagline")} — upload a photo or video of the
+            problem and get a guided repair plan, the right spare part,
+            and a health record for every machine you own.
           </p>
 
+          <ul className="rm2-feature-list">
+
+            <li className="rm2-feature">
+              <span className="rm2-feature-icon">
+                <Sparkles size={18} />
+              </span>
+              <span>
+                <strong>AI diagnosis from photo/video</strong>
+                <span>
+                  Point your camera at the fault and know what is wrong
+                  in seconds.
+                </span>
+              </span>
+            </li>
+
+            <li className="rm2-feature">
+              <span className="rm2-feature-icon">
+                <Activity size={18} />
+              </span>
+              <span>
+                <strong>Machine health tracking</strong>
+                <span>
+                  Checkpoints and service history for every device, in
+                  one place.
+                </span>
+              </span>
+            </li>
+
+            <li className="rm2-feature">
+              <span className="rm2-feature-icon">
+                <Languages size={18} />
+              </span>
+              <span>
+                <strong>English · हिन्दी · ಕನ್ನಡ</strong>
+                <span>
+                  Full interface and AI responses in your language.
+                </span>
+              </span>
+            </li>
+
+          </ul>
+
         </div>
 
-        {/* MODE SWITCH */}
+        {/* FLOATING MINI-CARDS */}
 
-        <div className="rm-tabs mb-7 grid grid-cols-2 rounded-xl bg-gray-100 p-1">
-          <span aria-hidden="true" className="rm-tab-pill" style={{ transform: mode === "register" ? "translateX(100%)" : "translateX(0)" }} />
-
-          <button
-            type="button"
-            onClick={() => switchMode("login")}
-            className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-              mode === "login"
-                ? "text-blue-600"
-                : "text-gray-500 hover:text-gray-800"
-            }`}
-          >
-
-            Sign In
-
-          </button>
-
-          <button
-            type="button"
-            onClick={() => switchMode("register")}
-            className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-              mode === "register"
-                ? "text-blue-600"
-                : "text-gray-500 hover:text-gray-800"
-            }`}
-          >
-
-            Create Account
-
-          </button>
-
+        <div className="rm2-float-card a" aria-hidden="true">
+          <span className="rm2-float-icon">
+            <CheckCircle2 size={18} />
+          </span>
+          <span>
+            <span className="rm2-float-title">Diagnosis ready</span>
+            <span className="rm2-float-sub">Battery health · 87%</span>
+          </span>
         </div>
 
-        {/* FORM */}
+        <div className="rm2-float-card b" aria-hidden="true">
+          <span className="rm2-float-icon">
+            <Activity size={18} />
+          </span>
+          <span>
+            <span className="rm2-float-title">Machine health</span>
+            <span className="rm2-float-sub">
+              Day 14 checkpoint saved
+            </span>
+          </span>
+        </div>
 
-        <form key={mode} onSubmit={handleSubmit} className="rm-login-form space-y-4">
+        <div className="rm2-float-card c" aria-hidden="true">
+          <span className="rm2-float-icon">
+            <Wrench size={18} />
+          </span>
+          <span>
+            <span className="rm2-float-title">
+              Spare part identified
+            </span>
+            <span className="rm2-float-sub">Charging port module</span>
+          </span>
+        </div>
 
-          {/* USERNAME */}
+        <p className="rm2-showcase-foot">
+          Guided repairs · Spare-part clarity · Service history that
+          stays with your device
+        </p>
 
-          {mode === "register" && (
+      </section>
 
-            <div className="rm-field">
+      {/* LOGIN PANEL */}
 
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+      <section className="rm2-login-panel">
 
-                Username
+        <div className="rm2-login-form-wrap rm2-stagger">
 
+          {/* MOBILE BRAND HEADER (shown by CSS on small screens) */}
+
+          <div className="rm2-brand">
+
+            <span className="rm2-brand-mark">
+              <Wrench size={22} />
+            </span>
+
+            <span>
+              <span className="rm2-brand-name">RepairMate</span>
+              <span className="rm2-brand-sub">
+                Smart device repair assistant
+              </span>
+            </span>
+
+          </div>
+
+          {/* HEADING */}
+
+          <div className="rm2-login-head">
+
+            <h2 className="rm2-login-title">
+              {mode === "login"
+                ? "Welcome back"
+                : "Create your account"}
+            </h2>
+
+            <p className="rm2-login-sub">
+              {mode === "login"
+                ? "Sign in to keep diagnosing, fixing and tracking your devices."
+                : "Set up your account in under a minute and run your first diagnosis."}
+            </p>
+
+          </div>
+
+          {/* MODE SWITCH */}
+
+          <div className="rm2-tabs">
+            <span
+              aria-hidden="true"
+              className="rm2-tab-pill"
+              style={{
+                transform:
+                  mode === "register"
+                    ? "translateX(100%)"
+                    : "translateX(0)",
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              aria-pressed={mode === "login"}
+              className={
+                mode === "login"
+                  ? "rm2-tab-btn is-active"
+                  : "rm2-tab-btn"
+              }
+            >
+              Sign In
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchMode("register")}
+              aria-pressed={mode === "register"}
+              className={
+                mode === "register"
+                  ? "rm2-tab-btn is-active"
+                  : "rm2-tab-btn"
+              }
+            >
+              Create Account
+            </button>
+
+          </div>
+
+          {/* FORM */}
+
+          <form key={mode} onSubmit={handleSubmit}>
+
+            {/* USERNAME */}
+
+            {mode === "register" && (
+
+              <div className="rm2-field">
+
+                <label
+                  className="rm2-label"
+                  htmlFor="login-username"
+                >
+                  Username
+                </label>
+
+                <div className="rm2-input-wrap">
+
+                  <User size={18} className="rm2-input-icon" />
+
+                  <input
+                    id="login-username"
+                    type="text"
+                    placeholder="Enter your username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="rm2-input"
+                    minLength={3}
+                    maxLength={30}
+                    pattern="[a-zA-Z0-9_]+"
+                    title="Use 3-30 letters, numbers, or underscores."
+                    autoComplete="username"
+                    required
+                  />
+
+                </div>
+
+                <p className="rm2-hint">
+                  3–30 letters, numbers, or underscores.
+                </p>
+
+              </div>
+
+            )}
+
+            {/* EMAIL */}
+
+            <div className="rm2-field">
+
+              <label className="rm2-label" htmlFor="login-email">
+                Email Address
               </label>
 
-              <div className="relative">
+              <div className="rm2-input-wrap">
 
-                <User
-                  size={18}
-                  className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                />
+                <Mail size={18} className="rm2-input-icon" />
 
                 <input
-                  type="text"
-                  placeholder="Enter your username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className={inputClass}
-                  minLength={3}
-                  maxLength={30}
-                  pattern="[a-zA-Z0-9_]+"
-                  title="Use 3-30 letters, numbers, or underscores."
-                  autoComplete="username"
+                  id="login-email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="rm2-input"
+                  autoComplete="email"
                   required
                 />
 
               </div>
-              <p className="rm-hint">3–30 letters, numbers, or underscores.</p>
 
             </div>
 
-          )}
+            {/* PASSWORD */}
 
-          {/* EMAIL */}
+            <div className="rm2-field">
 
-          <div className="rm-field">
-
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-
-              Email Address
-
-            </label>
-
-            <div className="relative">
-
-              <Mail
-                size={18}
-                className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-                autoComplete="email"
-                required
-              />
-
-            </div>
-
-          </div>
-
-          {/* PASSWORD */}
-
-          <div className="rm-field">
-
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-
-              Password
-
-            </label>
-
-            <div className="relative">
-
-              <Lock
-                size={18}
-                className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-                autoComplete={
-                  mode === "register"
-                    ? "new-password"
-                    : "current-password"
-                }
-                required
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                className="rm-eye absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-              >
-
-                {showPassword ? (
-                  <EyeOff size={18} />
-                ) : (
-                  <Eye size={18} />
-                )}
-
-              </button>
-
-            </div>
-
-          </div>
-
-          {/* CONFIRM PASSWORD */}
-
-          {mode === "register" && (
-
-            <div className="rm-field">
-
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-
-                Confirm Password
-
+              <label className="rm2-label" htmlFor="login-password">
+                Password
               </label>
 
-              <div className="relative">
+              <div className="rm2-input-wrap">
 
-                <Lock
-                  size={18}
-                  className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                />
+                <Lock size={18} className="rm2-input-icon" />
 
                 <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  placeholder="Confirm your password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={inputClass}
-                  autoComplete="new-password"
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="rm2-input"
+                  autoComplete={
+                    mode === "register"
+                      ? "new-password"
+                      : "current-password"
+                  }
                   required
                 />
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowConfirmPassword(!showConfirmPassword)
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
                   }
-                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                  aria-pressed={showConfirmPassword}
-                  className="rm-eye absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                  aria-pressed={showPassword}
+                  className="rm2-eye"
                 >
-
-                  {showConfirmPassword ? (
+                  {showPassword ? (
                     <EyeOff size={18} />
                   ) : (
                     <Eye size={18} />
                   )}
-
                 </button>
 
               </div>
 
             </div>
 
-          )}
+            {/* CONFIRM PASSWORD */}
 
-          {/* ERROR */}
+            {mode === "register" && (
 
-          {error && (
+              <div className="rm2-field">
 
-            <div
-              role="alert"
-              className="rm-alert-error rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600"
-            >
+                <label
+                  className="rm2-label"
+                  htmlFor="login-confirm-password"
+                >
+                  Confirm Password
+                </label>
 
-              {error}
+                <div className="rm2-input-wrap">
 
-            </div>
+                  <Lock size={18} className="rm2-input-icon" />
 
-          )}
+                  <input
+                    id="login-confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    placeholder="Confirm your password"
+                    value={confirmPassword}
+                    onChange={(e) =>
+                      setConfirmPassword(e.target.value)
+                    }
+                    className="rm2-input"
+                    autoComplete="new-password"
+                    required
+                  />
 
-          {/* SUBMIT BUTTON */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword(!showConfirmPassword)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="rm2-eye"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
+                  </button>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="rm-primary flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 font-semibold text-white shadow-lg shadow-blue-100 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+                </div>
 
-            {loading ? (
-
-              <>
-                <LoaderCircle size={19} className="animate-spin" />
-
-                Please wait...
-
-              </>
-
-            ) : (
-
-              <>
-                {mode === "login"
-                  ? "Sign In"
-                  : "Create Account"}
-
-                <ArrowRight size={18} />
-
-              </>
+              </div>
 
             )}
 
-          </button>
+            {/* ERROR */}
 
-        </form>
+            {error && (
 
-        {/* DIVIDER */}
+              <div role="alert" className="rm2-alert-error">
+                {error}
+              </div>
 
-        <div className="my-6 flex items-center gap-3">
+            )}
 
-          <div className="h-px flex-1 bg-gray-200" />
+            {/* SUBMIT BUTTON */}
 
-          <span className="text-xs text-gray-400">
+            <button
+              type="submit"
+              disabled={loading}
+              className="rm2-btn rm2-btn-primary rm2-btn-block"
+            >
 
-            OR CONTINUE WITH
+              {loading ? (
 
-          </span>
+                <>
+                  <LoaderCircle size={19} />
+                  Please wait...
+                </>
 
-          <div className="h-px flex-1 bg-gray-200" />
+              ) : (
 
-        </div>
+                <>
+                  {mode === "login"
+                    ? "Sign In"
+                    : "Create Account"}
+                  <ArrowRight size={18} />
+                </>
 
-        {/* GOOGLE SIGN IN */}
+              )}
 
-        {missingClientId ? (
+            </button>
 
-          <p className="rounded-lg bg-red-50 p-3 text-center text-xs text-red-600">
+          </form>
 
-            Google Sign-In is currently unavailable.
+          {/* DIVIDER */}
 
-          </p>
+          <div className="rm2-divider">
+            <span>OR CONTINUE WITH</span>
+          </div>
 
-        ) : (
+          {/* GOOGLE SIGN IN */}
 
-          <div className="rm-google-shell">
+          <div className="rm2-google">
 
-            {loading ? (
+            {missingClientId ? (
 
-              <LoaderCircle
-                size={24}
-                className="animate-spin text-blue-600"
-              />
+              <p className="rm2-alert-error">
+                Google Sign-In is currently unavailable.
+              </p>
+
+            ) : loading ? (
+
+              <LoaderCircle size={24} />
 
             ) : (
 
@@ -490,15 +607,13 @@ export default function Login({ language, onLogin }) {
 
           </div>
 
-        )}
+          {/* FOOTER */}
 
-        {/* FOOTER */}
+          <p className="rm2-login-foot">
+            Secure authentication powered by RepairMate.
+          </p>
 
-        <p className="mt-7 text-center text-xs text-gray-400">
-
-          Secure authentication powered by RepairMate.
-
-        </p>
+        </div>
 
       </section>
 
