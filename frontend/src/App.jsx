@@ -371,7 +371,7 @@ const getDeviceIcon = (category) => {
       <div className="rm2-repair-main">
         <div>
           <h3 className="rm2-repair-title">
-            <Smartphone size={19} aria-hidden="true" />
+            <Smartphone size={17} aria-hidden="true" />
             {repair.device}
           </h3>
 
@@ -564,7 +564,7 @@ const getDeviceIcon = (category) => {
       <aside className="rm2-sidebar">
         <div className="rm2-brand">
           <span className="rm2-brand-mark" aria-hidden="true">
-            <Wrench size={20} />
+            <Wrench size={18} />
           </span>
           <div>
             <h1 className="rm2-brand-name">{translate("appName")}</h1>
@@ -581,7 +581,7 @@ const getDeviceIcon = (category) => {
               aria-current={page === id ? "page" : undefined}
             >
               <span className="rm2-nav-icon" aria-hidden="true">
-                <Icon size={20} />
+                <Icon size={18} />
               </span>
               <span>{label}</span>
             </button>
@@ -621,7 +621,7 @@ const getDeviceIcon = (category) => {
       </aside>
 
       {/* Main column */}
-      <main className="rm2-main">
+      <div className="rm2-main-wrap">
         {/* Mobile top bar */}
         <header className="rm2-topbar">
           <div className="rm2-topbar-brand">
@@ -638,11 +638,13 @@ const getDeviceIcon = (category) => {
               aria-label={translate("reportIssueButton")}
               title={translate("reportIssueButton")}
             >
-              <Plus size={19} aria-hidden="true" />
+              <Plus size={17} aria-hidden="true" />
             </button>
             {renderAvatar()}
           </div>
         </header>
+
+        <main className="rm2-main">
 
         {/* Premium Dashboard */}
         {page === "dashboard" && (
@@ -671,7 +673,7 @@ const getDeviceIcon = (category) => {
                     onClick={() => setPage("report")}
                     className="rm2-btn rm2-btn-primary"
                   >
-                    <Plus size={19} aria-hidden="true" />
+                    <Plus size={17} aria-hidden="true" />
                     {translate("reportIssueButton")}
                   </button>
 
@@ -698,7 +700,7 @@ const getDeviceIcon = (category) => {
                       </div>
 
                       <span className="rm2-stat-icon" aria-hidden="true">
-                        <Icon size={23} />
+                        <Icon size={19} />
                       </span>
                     </div>
 
@@ -737,7 +739,7 @@ const getDeviceIcon = (category) => {
               {loading && (
                 <div className="rm2-empty">
                   <span className="rm2-empty-icon" aria-hidden="true">
-                    <RefreshCw size={27} />
+                    <RefreshCw size={19} />
                   </span>
                   <p>{translate("loadingRepairs")}</p>
                 </div>
@@ -745,7 +747,7 @@ const getDeviceIcon = (category) => {
 
               {!loading && error && (
                 <div className="rm2-alert-error" role="alert">
-                  <AlertCircle size={21} aria-hidden="true" />
+                  <AlertCircle size={20} aria-hidden="true" />
                   <div>
                     <p>
                       <strong>{translate("unableLoadRepairs")}</strong>
@@ -764,7 +766,7 @@ const getDeviceIcon = (category) => {
               {!loading && !error && repairs.length === 0 && (
                 <div className="rm2-empty">
                   <span className="rm2-empty-icon" aria-hidden="true">
-                    <Wrench size={29} />
+                    <Wrench size={20} />
                   </span>
 
                   <h4>{translate("workspaceReady")}</h4>
@@ -803,7 +805,7 @@ const getDeviceIcon = (category) => {
               <div className="rm2-quick-grid">
                 <button onClick={openDevices} className="rm2-quick-tile">
                   <span className="rm2-quick-icon" aria-hidden="true">
-                    <Smartphone size={21} />
+                    <Smartphone size={20} />
                   </span>
                   <span>{translate("myDevices")}</span>
                   <ArrowRight size={16} aria-hidden="true" />
@@ -811,7 +813,7 @@ const getDeviceIcon = (category) => {
 
                 <button onClick={openHistory} className="rm2-quick-tile">
                   <span className="rm2-quick-icon" aria-hidden="true">
-                    <History size={21} />
+                    <History size={20} />
                   </span>
                   <span>Repair History</span>
                   <ArrowRight size={16} aria-hidden="true" />
@@ -825,7 +827,7 @@ const getDeviceIcon = (category) => {
         {page === "history" && (
           <div className="rm2-page rm2-stagger" key={page}>
             <button onClick={openDashboard} className="rm2-back">
-              <ArrowLeft size={20} aria-hidden="true" />
+              <ArrowLeft size={18} aria-hidden="true" />
               Back to Dashboard
             </button>
 
@@ -892,7 +894,7 @@ const getDeviceIcon = (category) => {
                 {loading && (
                   <div className="rm2-empty">
                     <span className="rm2-empty-icon" aria-hidden="true">
-                      <RefreshCw size={27} />
+                      <RefreshCw size={19} />
                     </span>
                     <p>Loading repair history...</p>
                   </div>
@@ -900,7 +902,7 @@ const getDeviceIcon = (category) => {
 
                 {!loading && error && (
                   <div className="rm2-alert-error" role="alert">
-                    <AlertCircle size={22} aria-hidden="true" />
+                    <AlertCircle size={18} aria-hidden="true" />
                     <div>
                       <p>{error}</p>
                       <button
@@ -916,7 +918,7 @@ const getDeviceIcon = (category) => {
                 {!loading && !error && repairs.length === 0 && (
                   <div className="rm2-empty">
                     <span className="rm2-empty-icon" aria-hidden="true">
-                      <History size={29} />
+                      <History size={20} />
                     </span>
 
                     <h3>No repair history yet</h3>
@@ -930,7 +932,7 @@ const getDeviceIcon = (category) => {
                       onClick={() => setPage("report")}
                       className="rm2-btn rm2-btn-primary"
                     >
-                      <Plus size={19} aria-hidden="true" />
+                      <Plus size={17} aria-hidden="true" />
                       Report an Issue
                     </button>
                   </div>
@@ -964,7 +966,7 @@ const getDeviceIcon = (category) => {
         {page === "devices" && (
           <div className="rm2-page rm2-stagger" key={page}>
             <button onClick={openDashboard} className="rm2-back">
-              <ArrowLeft size={20} aria-hidden="true" />
+              <ArrowLeft size={18} aria-hidden="true" />
               Back to Dashboard
             </button>
 
@@ -987,9 +989,9 @@ const getDeviceIcon = (category) => {
                   className="rm2-btn rm2-btn-primary"
                 >
                   {showAddDevice ? (
-                    <X size={20} aria-hidden="true" />
+                    <X size={18} aria-hidden="true" />
                   ) : (
-                    <Plus size={20} aria-hidden="true" />
+                    <Plus size={18} aria-hidden="true" />
                   )}
                   {showAddDevice ? "Cancel" : "Add Device"}
                 </button>
@@ -998,14 +1000,14 @@ const getDeviceIcon = (category) => {
 
             {deviceMessage && (
               <div className="rm2-alert-success" role="status">
-                <CheckCircle2 size={20} aria-hidden="true" />
+                <CheckCircle2 size={18} aria-hidden="true" />
                 <p>{deviceMessage}</p>
               </div>
             )}
 
             {devicesError && (
               <div className="rm2-alert-error" role="alert">
-                <AlertCircle size={20} aria-hidden="true" />
+                <AlertCircle size={18} aria-hidden="true" />
                 <p>{devicesError}</p>
               </div>
             )}
@@ -1127,14 +1129,14 @@ const getDeviceIcon = (category) => {
             {devicesLoading ? (
               <div className="rm2-empty">
                 <span className="rm2-empty-icon" aria-hidden="true">
-                  <RefreshCw size={28} />
+                  <RefreshCw size={19} />
                 </span>
                 <p>{translate("loadingDevices")}</p>
               </div>
             ) : devices.length === 0 ? (
               <div className="rm2-empty">
                 <span className="rm2-empty-icon" aria-hidden="true">
-                  <Smartphone size={29} />
+                  <Smartphone size={20} />
                 </span>
 
                 <h3>{translate("noDevicesTitle")}</h3>
@@ -1148,7 +1150,7 @@ const getDeviceIcon = (category) => {
                   onClick={() => setShowAddDevice(true)}
                   className="rm2-btn rm2-btn-primary"
                 >
-                  <Plus size={19} aria-hidden="true" />
+                  <Plus size={17} aria-hidden="true" />
                   {translate("addFirstDevice")}
                 </button>
               </div>
@@ -1180,7 +1182,7 @@ const getDeviceIcon = (category) => {
                             className="rm2-device-icon"
                             aria-hidden="true"
                           >
-                            <DeviceIcon size={27} />
+                            <DeviceIcon size={19} />
                           </span>
 
                           <button
@@ -1189,7 +1191,7 @@ const getDeviceIcon = (category) => {
                             aria-label={`Remove ${device.model}`}
                             className="rm2-icon-btn"
                           >
-                            <Trash2 size={19} aria-hidden="true" />
+                            <Trash2 size={17} aria-hidden="true" />
                           </button>
                         </div>
 
@@ -1240,24 +1242,15 @@ const getDeviceIcon = (category) => {
         {page === "stores" && (
           <div className="rm2-page rm2-stagger" key={page}>
             <button onClick={openDashboard} className="rm2-back">
-              <ArrowLeft size={20} aria-hidden="true" />
+              <ArrowLeft size={18} aria-hidden="true" />
               Back to Dashboard
             </button>
-
-            <div className="rm2-page-head">
-              <div>
-                <p className="rm2-eyebrow">{translate("deviceCareHub")}</p>
-                <h2>Stores Near Me</h2>
-                <p className="rm2-sub">
-                  Find nearby device repair stores.
-                </p>
-              </div>
-            </div>
 
             <StoresNearMe apiUrl={API_URL} />
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav className="rm2-bottomnav" aria-label={translate("appName")}>
@@ -1268,7 +1261,7 @@ const getDeviceIcon = (category) => {
             className={`rm2-bottom-btn${page === id ? " is-active" : ""}`}
             aria-current={page === id ? "page" : undefined}
           >
-            <Icon size={21} aria-hidden="true" />
+            <Icon size={20} aria-hidden="true" />
             <span>{label}</span>
           </button>
         ))}
@@ -1280,7 +1273,7 @@ const getDeviceIcon = (category) => {
           }`}
           aria-expanded={showMobileMore}
         >
-          <MoreHorizontal size={21} aria-hidden="true" />
+          <MoreHorizontal size={20} aria-hidden="true" />
           <span>More</span>
         </button>
       </nav>

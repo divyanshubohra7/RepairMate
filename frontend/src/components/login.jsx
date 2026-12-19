@@ -151,7 +151,7 @@ export default function Login({ language, onLogin }) {
           <div className="rm2-brand">
 
             <span className="rm2-brand-mark">
-              <Wrench size={22} />
+              <Wrench size={18} />
             </span>
 
             <span>
@@ -282,7 +282,7 @@ export default function Login({ language, onLogin }) {
           <div className="rm2-brand">
 
             <span className="rm2-brand-mark">
-              <Wrench size={22} />
+              <Wrench size={18} />
             </span>
 
             <span>
@@ -551,7 +551,7 @@ export default function Login({ language, onLogin }) {
               {loading ? (
 
                 <>
-                  <LoaderCircle size={19} />
+                  <LoaderCircle size={17} />
                   Please wait...
                 </>
 
@@ -588,7 +588,7 @@ export default function Login({ language, onLogin }) {
 
             ) : loading ? (
 
-              <LoaderCircle size={24} />
+              <LoaderCircle size={18} />
 
             ) : (
 
