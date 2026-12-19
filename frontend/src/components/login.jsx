@@ -139,15 +139,15 @@ export default function Login({ language, onLogin }) {
     "w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-11 text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+    <main className="rm-login flex min-h-screen items-center justify-center bg-slate-50 p-4">
 
-      <section className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-7 shadow-xl sm:p-9">
+      <section className="rm-login-card w-full max-w-md rounded-3xl border border-gray-200 bg-white p-7 shadow-xl sm:p-9">
 
         {/* LOGO */}
 
         <div className="mb-6 flex justify-center">
 
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200">
+          <div className="rm-logo flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200">
 
             <Wrench size={30} />
 
@@ -175,14 +175,15 @@ export default function Login({ language, onLogin }) {
 
         {/* MODE SWITCH */}
 
-        <div className="mb-7 grid grid-cols-2 rounded-xl bg-gray-100 p-1">
+        <div className="rm-tabs mb-7 grid grid-cols-2 rounded-xl bg-gray-100 p-1">
+          <span aria-hidden="true" className="rm-tab-pill" style={{ transform: mode === "register" ? "translateX(100%)" : "translateX(0)" }} />
 
           <button
             type="button"
             onClick={() => switchMode("login")}
             className={`rounded-lg py-2.5 text-sm font-semibold transition ${
               mode === "login"
-                ? "bg-white text-blue-600 shadow-sm"
+                ? "text-blue-600"
                 : "text-gray-500 hover:text-gray-800"
             }`}
           >
@@ -196,7 +197,7 @@ export default function Login({ language, onLogin }) {
             onClick={() => switchMode("register")}
             className={`rounded-lg py-2.5 text-sm font-semibold transition ${
               mode === "register"
-                ? "bg-white text-blue-600 shadow-sm"
+                ? "text-blue-600"
                 : "text-gray-500 hover:text-gray-800"
             }`}
           >
@@ -209,13 +210,13 @@ export default function Login({ language, onLogin }) {
 
         {/* FORM */}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form key={mode} onSubmit={handleSubmit} className="rm-login-form space-y-4">
 
           {/* USERNAME */}
 
           {mode === "register" && (
 
-            <div>
+            <div className="rm-field">
 
               <label className="mb-2 block text-sm font-medium text-gray-700">
 
@@ -227,7 +228,7 @@ export default function Login({ language, onLogin }) {
 
                 <User
                   size={18}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                 />
 
                 <input
@@ -245,6 +246,7 @@ export default function Login({ language, onLogin }) {
                 />
 
               </div>
+              <p className="rm-hint">3–30 letters, numbers, or underscores.</p>
 
             </div>
 
@@ -252,7 +254,7 @@ export default function Login({ language, onLogin }) {
 
           {/* EMAIL */}
 
-          <div>
+          <div className="rm-field">
 
             <label className="mb-2 block text-sm font-medium text-gray-700">
 
@@ -264,7 +266,7 @@ export default function Login({ language, onLogin }) {
 
               <Mail
                 size={18}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
               />
 
               <input
@@ -283,7 +285,7 @@ export default function Login({ language, onLogin }) {
 
           {/* PASSWORD */}
 
-          <div>
+          <div className="rm-field">
 
             <label className="mb-2 block text-sm font-medium text-gray-700">
 
@@ -295,7 +297,7 @@ export default function Login({ language, onLogin }) {
 
               <Lock
                 size={18}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
               />
 
               <input
@@ -315,7 +317,9 @@ export default function Login({ language, onLogin }) {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="rm-eye absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
               >
 
                 {showPassword ? (
@@ -334,7 +338,7 @@ export default function Login({ language, onLogin }) {
 
           {mode === "register" && (
 
-            <div>
+            <div className="rm-field">
 
               <label className="mb-2 block text-sm font-medium text-gray-700">
 
@@ -346,7 +350,7 @@ export default function Login({ language, onLogin }) {
 
                 <Lock
                   size={18}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  className="rm-input-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                 />
 
                 <input
@@ -364,7 +368,9 @@ export default function Login({ language, onLogin }) {
                   onClick={() =>
                     setShowConfirmPassword(!showConfirmPassword)
                   }
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  aria-pressed={showConfirmPassword}
+                  className="rm-eye absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
                 >
 
                   {showConfirmPassword ? (
@@ -387,7 +393,7 @@ export default function Login({ language, onLogin }) {
 
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+              className="rm-alert-error rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600"
             >
 
               {error}
@@ -401,7 +407,7 @@ export default function Login({ language, onLogin }) {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 font-semibold text-white shadow-lg shadow-blue-100 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rm-primary flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 font-semibold text-white shadow-lg shadow-blue-100 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
 
             {loading ? (
@@ -458,7 +464,7 @@ export default function Login({ language, onLogin }) {
 
         ) : (
 
-          <div className="flex justify-center">
+          <div className="rm-google-shell">
 
             {loading ? (
 

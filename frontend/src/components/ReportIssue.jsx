@@ -467,7 +467,8 @@ function ReportIssue({ onBack }) {
                 setError("");
                 setDiagnosis("");
               }}
-              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+              aria-pressed={mode === "diagnosis"}
+              className={`rm-mode-btn ${mode === "diagnosis" ? "is-selected" : ""} flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                 mode === "diagnosis"
                   ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100"
                   : "border-gray-200 hover:border-gray-300"
@@ -495,7 +496,8 @@ function ReportIssue({ onBack }) {
                 setError("");
                 setDiagnosis("");
               }}
-              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+              aria-pressed={mode === "parts"}
+              className={`rm-mode-btn ${mode === "parts" ? "is-selected" : ""} flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                 mode === "parts"
                   ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100"
                   : "border-gray-200 hover:border-gray-300"
@@ -537,7 +539,7 @@ function ReportIssue({ onBack }) {
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            className={`rounded-xl border-2 border-dashed p-5 text-center transition sm:p-7 ${
+            className={`rm-dropzone ${dragging ? "is-dragging" : ""} rounded-xl border-2 border-dashed p-5 text-center transition sm:p-7 ${
               dragging
                 ? "border-blue-500 bg-blue-50"
                 : "border-gray-300 bg-gray-50"
@@ -681,7 +683,7 @@ function ReportIssue({ onBack }) {
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            className="rm-alert-error rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
           >
             {error}
           </div>
@@ -722,7 +724,7 @@ function ReportIssue({ onBack }) {
       {/* AI RESULT */}
 
       {diagnosis && (
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="rm-result rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="mb-5 border-b border-gray-100 pb-4">
             <div className="flex items-center gap-2">
               <Sparkles size={22} className="text-blue-600" />

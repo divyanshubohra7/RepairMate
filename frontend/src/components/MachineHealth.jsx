@@ -278,7 +278,7 @@ export default function MachineHealth({ devices, onBack }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 p-5 md:grid-cols-4 md:p-6">
+        <div className="rm-checkpoints grid grid-cols-2 gap-4 p-5 md:grid-cols-4 md:p-6">
           {CHECKPOINTS.map((day) => {
             const completed = recordedDays.has(day);
 
@@ -321,7 +321,7 @@ export default function MachineHealth({ devices, onBack }) {
 
       {/* Feedback messages */}
       {error && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700">
+        <div className="rm-alert-error flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700" role="alert">
           <AlertCircle size={20} className="mt-0.5 shrink-0" />
           <p className="text-sm">{error}</p>
 
@@ -336,7 +336,7 @@ export default function MachineHealth({ devices, onBack }) {
       )}
 
       {success && (
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-700">
+        <div className="rm-alert-success flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-700" role="status">
           <CheckCircle2 size={20} className="shrink-0" />
           <p className="text-sm">{success}</p>
         </div>
@@ -439,7 +439,7 @@ export default function MachineHealth({ devices, onBack }) {
 
               <label
                 htmlFor="health-media-input"
-                className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center transition hover:border-indigo-400 hover:bg-indigo-50/50"
+                className="rm-dropzone flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center transition hover:border-indigo-400 hover:bg-indigo-50/50"
               >
                 <div className="rounded-2xl bg-white p-4 text-indigo-600 shadow-sm">
                   {media?.type.startsWith("video/") ? (
