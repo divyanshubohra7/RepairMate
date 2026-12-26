@@ -447,10 +447,15 @@ export function formatNumber(language, value, options) {
 }
 
 export function t(language, key, vars) {
+  const lang = normaliseLanguage(language);
   const template =
-    translations[normaliseLanguage(language)]?.[key] ??
+    translations[lang]?.[key] ??
     translations.en[key] ??
-    key;
+    // Missing key must never reach the user as a raw identifier
+    // (e.g. "aiEmpty"); show the localised generic error instead.
+    // scripts/check-i18n.mjs fails the build check on missing keys.
+    translations[lang]?.errGeneric ??
+    translations.en.errGeneric;
   if (!vars) return template;
   return String(template).replace(/\{(\w+)\}/g, (match, name) =>
     vars[name] === undefined ? match : String(vars[name])

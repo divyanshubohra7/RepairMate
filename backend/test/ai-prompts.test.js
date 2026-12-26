@@ -62,12 +62,18 @@ test("word and token budgets are concise with Indic-script headroom", () => {
   assert.deepEqual(WORD_BUDGETS.parts, { min: 90, max: 110 });
   assert.deepEqual(WORD_BUDGETS.health, { min: 90, max: 110 });
   assert.deepEqual(WORD_BUDGETS.comparison, { min: 90, max: 110 });
-  // Far below the old 1800/1500 caps, but well above the ~200 tokens a
-  // 150-word English answer needs, so Devanagari/Kannada do not truncate.
-  assert.equal(TOKEN_BUDGETS.diagnosis, 550);
-  assert.equal(TOKEN_BUDGETS.parts, 450);
-  assert.equal(TOKEN_BUDGETS.health, 450);
-  assert.equal(TOKEN_BUDGETS.comparison, 450);
+  // Token caps are headroom, not length control: they must cover the
+  // answer in Devanagari/Kannada PLUS reasoning tokens (gpt-oss-120b
+  // reasoning draws from the same budget; 550/450 caps returned empty
+  // content live on 2026-12-26). The word budgets above keep answers
+  // short; createAiText retries once at double budget on empty/length.
+  assert.equal(TOKEN_BUDGETS.diagnosis, 1400);
+  assert.equal(TOKEN_BUDGETS.parts, 1100);
+  assert.equal(TOKEN_BUDGETS.health, 1100);
+  assert.equal(TOKEN_BUDGETS.comparison, 1200);
+  for (const budget of Object.values(TOKEN_BUDGETS)) {
+    assert.ok(budget >= 1000, "token budget too small for reasoning model");
+  }
 });
 
 test("diagnosis prompt enforces the 5-heading, 120-150 word summary", () => {
