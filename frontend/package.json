@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "assets:android": "capacitor-assets generate --android"
+    "assets:android": "capacitor-assets generate --android",
+    "check:i18n": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { API_BASE, authFetch } from "../api";
 import { AiDisclosure, AiReportButton } from "./AiSafety";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import AiResult from "./AiResult";
+import { useLanguage } from "../i18n/useLanguage";
+import { categoryLabel, formatNumber, modelLabel } from "../i18n/translations";
+import { localiseApiError, localiseCaughtError } from "../i18n/errors";
 import {
   Wrench,
   LoaderCircle,
@@ -148,6 +150,7 @@ const DEVICE_OPTIONS = {
 };
 
 function ReportIssue({ onBack }) {
+  const { language, t } = useLanguage();
   const [category, setCategory] = useState("Smartphone");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
@@ -222,12 +225,12 @@ function ReportIssue({ onBack }) {
       !supportedImageTypes.includes(file.type) &&
       !supportedVideoTypes.includes(file.type)
     ) {
-      setError("Please choose a JPG, PNG, WEBP, GIF, MP4, WEBM, or MOV file.");
+      setError(t("errUnsupportedFile"));
       return;
     }
 
     if (file.size > 25 * 1024 * 1024) {
-      setError("The file is too large. Please choose a file under 25 MB.");
+      setError(t("errFileTooLarge"));
       return;
     }
 
@@ -247,9 +250,7 @@ function ReportIssue({ onBack }) {
     setDiagnosis("");
 
     if (!brand || !selectedModel || !problem.trim()) {
-      setError(
-        "Please select your device brand and model, and describe the problem."
-      );
+setError(t("reportSelectDeviceProblem"));
       return;
     }
 
@@ -267,6 +268,7 @@ function ReportIssue({ onBack }) {
         formData.append("model", selectedModel);
         formData.append("problem", problem.trim());
         formData.append("mode", mode);
+        formData.append("language", language);
 
         response = await authFetch(`${API_BASE}/api/diagnose-media`, {
           method: "POST",
@@ -274,9 +276,7 @@ function ReportIssue({ onBack }) {
         });
       } else {
         if (mode === "parts") {
-          throw new Error(
-            "Please upload a photo or video to identify spare parts."
-          );
+throw new Error(t("reportUploadForParts"));
         }
 
         response = await authFetch(`${API_BASE}/api/diagnose`, {
@@ -287,6 +287,7 @@ function ReportIssue({ onBack }) {
           body: JSON.stringify({
             device: `${category} - ${brand} ${selectedModel}`,
             problem: problem.trim(),
+            language,
           }),
         });
       }
@@ -294,15 +295,12 @@ function ReportIssue({ onBack }) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to generate a response.");
+        throw new Error(localiseApiError(language, data, "errDiagnosisFailed"));
       }
 
-      setDiagnosis(data.diagnosis || "No diagnosis was returned.");
+      setDiagnosis(data.diagnosis || t("reportNoDiagnosisReturned"));
     } catch (err) {
-      setError(
-        err.message ||
-          "Unable to connect to RepairMate. Please check your connection and try again."
-      );
+setError(localiseCaughtError(language, err, "errConnect"));
     } finally {
       setLoading(false);
     }
@@ -332,13 +330,13 @@ function ReportIssue({ onBack }) {
 
   const deviceReady = Boolean(brand && selectedModel);
   const activeStep = !deviceReady ? 1 : media || problem.trim() ? 4 : 3;
-  const steps = ["Device", "AI Mode", "Media", "Describe"];
+  const steps = [t("stepDevice"), t("stepAiMode"), t("stepMedia"), t("stepDescribe")];
 
   return (
     <div className="rm2-stagger">
       <button type="button" onClick={onBack} className="rm2-back">
         <ArrowLeft size={18} />
-        Back to Dashboard
+        {t("backToDashboard")}
       </button>
 
       <header className="rm2-panel rm2-report-head">
@@ -348,15 +346,14 @@ function ReportIssue({ onBack }) {
         <div>
           <span className="rm2-chip rm2-chip-violet violet">
             <Sparkles size={13} />
-            AI-powered diagnosis
+            {t("aiPoweredDiagnosis")}
           </span>
-          <h1 className="rm2-panel-title">RepairMate AI Assistant</h1>
+          <h1 className="rm2-panel-title">{t("aiAssistantTitle")}</h1>
           <p className="rm2-sub">
-            Describe the problem or upload a photo/video of your device and
-            get safe, step-by-step guidance.
+{t("aiAssistantSub")}
           </p>
         </div>
-        <ol className="rm2-stepper" aria-label="Diagnosis progress">
+        <ol className="rm2-stepper" aria-label={t("diagnosisProgress")}>
           {steps.map((label, index) => {
             const step = index + 1;
             return (
@@ -381,16 +378,16 @@ function ReportIssue({ onBack }) {
           <div className="rm2-section-head">
             <span className="rm2-step-num">1</span>
             <div>
-              <h2 className="rm2-panel-title">Device Details</h2>
+              <h2 className="rm2-panel-title">{t("deviceDetails")}</h2>
               <p className="rm2-panel-sub">
-                Tell us exactly which device needs attention.
+                {t("deviceDetailsSub")}
               </p>
             </div>
           </div>
 
           <div className="rm2-field">
             <label className="rm2-label" htmlFor="report-category">
-              Device Category
+              {t("deviceCategoryLabel")}
             </label>
             <select
               id="report-category"
@@ -400,7 +397,7 @@ function ReportIssue({ onBack }) {
             >
               {Object.keys(DEVICE_OPTIONS).map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {categoryLabel(language, item)}
                 </option>
               ))}
             </select>
@@ -409,7 +406,7 @@ function ReportIssue({ onBack }) {
           <div className="rm2-grid-2">
             <div className="rm2-field">
               <label className="rm2-label" htmlFor="report-brand">
-                Brand
+                {t("brand")}
               </label>
               <select
                 id="report-brand"
@@ -418,7 +415,7 @@ function ReportIssue({ onBack }) {
                 required
                 className="rm2-select"
               >
-                <option value="">Select brand</option>
+                <option value="">{t("selectBrand")}</option>
                 {brands.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -429,7 +426,7 @@ function ReportIssue({ onBack }) {
 
             <div className="rm2-field">
               <label className="rm2-label" htmlFor="report-model">
-                Model
+                {t("model")}
               </label>
               <select
                 id="report-model"
@@ -443,11 +440,11 @@ function ReportIssue({ onBack }) {
                 className="rm2-select"
               >
                 <option value="">
-                  {brand ? "Select model" : "Select brand first"}
+                  {brand ? t("selectModel") : t("selectBrandFirst")}
                 </option>
                 {models.map((item) => (
                   <option key={item} value={item}>
-                    {item}
+                    {modelLabel(language, item)}
                   </option>
                 ))}
               </select>
@@ -457,14 +454,14 @@ function ReportIssue({ onBack }) {
           {model === "Other" && (
             <div className="rm2-field">
               <label className="rm2-label" htmlFor="report-custom-model">
-                Enter Your Model
+                {t("enterYourModel")}
               </label>
               <input
                 id="report-custom-model"
                 type="text"
                 value={customModel}
                 onChange={(event) => setCustomModel(event.target.value)}
-                placeholder="Enter device model"
+                placeholder={t("enterDeviceModel")}
                 maxLength={150}
                 required
                 className="rm2-input"
@@ -478,9 +475,9 @@ function ReportIssue({ onBack }) {
           <div className="rm2-section-head">
             <span className="rm2-step-num">2</span>
             <div>
-              <h2 className="rm2-panel-title">Choose AI Mode</h2>
+              <h2 className="rm2-panel-title">{t("chooseAiMode")}</h2>
               <p className="rm2-panel-sub">
-                Diagnose a fault, or identify a spare part from a photo.
+                {t("chooseAiModeSub")}
               </p>
             </div>
           </div>
@@ -500,9 +497,9 @@ function ReportIssue({ onBack }) {
                 <Sparkles size={18} />
               </span>
               <span>
-                <span className="rm2-mode-title">Diagnose Issue</span>
+                <span className="rm2-mode-title">{t("diagnoseIssue")}</span>
                 <span className="rm2-mode-sub">
-                  Understand the fault and explore safe troubleshooting steps.
+                  {t("diagnoseIssueSub")}
                 </span>
               </span>
               {mode === "diagnosis" && (
@@ -526,9 +523,9 @@ function ReportIssue({ onBack }) {
                 <Search size={18} />
               </span>
               <span>
-                <span className="rm2-mode-title">Identify Spare Parts</span>
+                <span className="rm2-mode-title">{t("identifyParts")}</span>
                 <span className="rm2-mode-sub">
-                  Upload a photo to identify a visible component.
+                  {t("identifyPartsSub")}
                 </span>
               </span>
               {mode === "parts" && (
@@ -545,10 +542,9 @@ function ReportIssue({ onBack }) {
           <div className="rm2-section-head">
             <span className="rm2-step-num">3</span>
             <div>
-              <h2 className="rm2-panel-title">Add a Photo or Video</h2>
+              <h2 className="rm2-panel-title">{t("addPhotoVideo")}</h2>
               <p className="rm2-panel-sub">
-                Optional for diagnosis, but required for spare-parts
-                identification. Maximum file size: 25 MB.
+{t("addPhotoVideoSub")}
               </p>
             </div>
           </div>
@@ -567,7 +563,7 @@ function ReportIssue({ onBack }) {
                 {isVideo ? (
                   <video src={mediaPreview} controls playsInline />
                 ) : (
-                  <img src={mediaPreview} alt="Selected device" />
+                  <img src={mediaPreview} alt={t("selectedDeviceAlt")} />
                 )}
                 <p className="rm2-hint">{media?.name}</p>
                 <button
@@ -576,7 +572,7 @@ function ReportIssue({ onBack }) {
                   className="rm2-btn rm2-btn-danger"
                 >
                   <X size={16} />
-                  Remove File
+                  {t("removeFile")}
                 </button>
               </div>
             ) : (
@@ -584,9 +580,9 @@ function ReportIssue({ onBack }) {
                 <div className="rm2-drop-icon">
                   <ImagePlus size={19} />
                 </div>
-                <strong>Upload a photo or video</strong>
+                <strong>{t("uploadPhotoVideo")}</strong>
                 <p className="rm2-sub">
-                  Drag and drop a file here, or choose an option below.
+                  {t("dragDropHint")}
                 </p>
                 <div className="rm2-head-actions">
                   <button
@@ -595,7 +591,7 @@ function ReportIssue({ onBack }) {
                     className="rm2-btn rm2-btn-secondary"
                   >
                     <Upload size={17} />
-                    Choose File
+                    {t("chooseFile")}
                   </button>
                   <button
                     type="button"
@@ -603,12 +599,11 @@ function ReportIssue({ onBack }) {
                     className="rm2-btn rm2-btn-primary"
                   >
                     <Camera size={17} />
-                    Take Photo
+                    {t("takePhoto")}
                   </button>
                 </div>
                 <p className="rm2-hint">
-                  <Video size={15} /> Photos: JPG, PNG, WEBP, GIF · Videos:
-                  MP4, WEBM, MOV
+<Video size={15} /> {t("fileFormatsHint")}
                 </p>
               </>
             )}
@@ -638,10 +633,7 @@ function ReportIssue({ onBack }) {
           />
 
           <p className="rm2-hint">
-            For accurate identification, photograph the damaged area clearly.
-            Avoid touching exposed wiring or opening electrical appliances.
-            On desktop computers, the camera option depends on your browser
-            and connected camera.
+{t("photoTips")}
           </p>
         </section>
 
@@ -650,34 +642,30 @@ function ReportIssue({ onBack }) {
           <div className="rm2-section-head">
             <span className="rm2-step-num">4</span>
             <div>
-              <h2 className="rm2-panel-title">Describe the Problem</h2>
+              <h2 className="rm2-panel-title">{t("describeProblemTitle")}</h2>
               <p className="rm2-panel-sub">
-                Symptoms, sounds, error codes — detail improves accuracy.
+                {t("describeProblemSub")}
               </p>
             </div>
           </div>
 
           <div className="rm2-field">
             <label className="rm2-label" htmlFor="report-problem">
-              {mode === "parts"
-                ? "What part do you want to identify?"
-                : "What's happening with your device?"}
+{mode === "parts" ? t("whatPartIdentify") : t("whatsHappening")}
             </label>
             <textarea
               id="report-problem"
               value={problem}
               onChange={(event) => setProblem(event.target.value)}
               placeholder={
-                mode === "parts"
-                  ? "Example: Identify this broken component and explain what replacement information I need."
-                  : "Example: My washing machine makes a loud rattling noise during the spin cycle..."
+mode === "parts" ? t("partsPlaceholder") : t("problemExamplePlaceholder")
               }
               rows={5}
               maxLength={5000}
               required
               className="rm2-textarea"
             />
-            <p className="rm2-hint">{problem.length}/5000 characters</p>
+            <p className="rm2-hint">{t("charactersCount", { count: formatNumber(language, problem.length), max: formatNumber(language, 5000) })}</p>
           </div>
         </section>
 
@@ -700,12 +688,12 @@ function ReportIssue({ onBack }) {
             {loading ? (
               <>
                 <LoaderCircle size={18} className="rm2-spin" />
-                Analyzing...
+                {t("analyzing")}
               </>
             ) : (
               <>
                 <Sparkles size={18} />
-                {mode === "parts" ? "Identify Spare Part" : "Diagnose Issue"}
+                {mode === "parts" ? t("identifySparePart") : t("diagnoseIssue")}
               </>
             )}
           </button>
@@ -716,7 +704,7 @@ function ReportIssue({ onBack }) {
             disabled={loading}
             className="rm2-btn rm2-btn-ghost"
           >
-            Clear Form
+            {t("clearForm")}
           </button>
         </div>
       </form>
@@ -730,40 +718,23 @@ function ReportIssue({ onBack }) {
             </div>
             <div>
               <h2 className="rm2-panel-title">
-                {mode === "parts" ? "Spare Part Analysis" : "AI Diagnosis"}
+                {mode === "parts" ? t("sparePartAnalysis") : t("aiDiagnosis")}
               </h2>
               <p className="rm2-panel-sub">
-                {category} · {brand} · {selectedModel}
-                {media &&
-                  ` · ${isVideo ? "Video analysis" : "Image analysis"}`}
+                {categoryLabel(language, category)} · {brand} · {modelLabel(language, selectedModel)}
+                {media && ` · ${isVideo ? t("videoAnalysis") : t("imageAnalysis")}`}
               </p>
             </div>
             <span className="rm2-chip rm2-chip-green green">
               <Check size={13} />
-              Report ready
+              {t("reportReady")}
             </span>
           </div>
 
-          <div className="rm2-markdown">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                table: ({ children }) => (
-                  <div className="rm2-table-wrap">
-                    <table>{children}</table>
-                  </div>
-                ),
-              }}
-            >
-              {diagnosis}
-            </ReactMarkdown>
-          </div>
+          <AiResult text={diagnosis} />
 
           <p className="rm2-hint">
-            RepairMate provides AI-generated guidance, not a confirmed
-            physical inspection. Visual analysis may not identify hidden
-            faults or guarantee spare-part compatibility. Seek qualified
-            professional help for electrical or hazardous repairs.
+{t("aiGuidanceNote")}
           </p>
 
           <AiReportButton

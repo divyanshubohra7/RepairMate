@@ -16,10 +16,14 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-import { t } from "../i18n/translations";
+import { formatNumber } from "../i18n/translations";
+import { useLanguage } from "../i18n/useLanguage";
+import LanguageSwitcher from "../i18n/LanguageSwitcher";
+import { localiseApiError, localiseCaughtError } from "../i18n/errors";
 import { API_BASE, SUPPORT_EMAIL, isNativeApp, saveSession } from "../api";
 
-export default function Login({ language, onLogin }) {
+export default function Login({ onLogin }) {
+  const { language, t: translate } = useLanguage();
   const [mode, setMode] = useState("login");
 
   const [username, setUsername] = useState("");
@@ -35,7 +39,6 @@ export default function Login({ language, onLogin }) {
   const [showForgot, setShowForgot] = useState(false);
   const nativeApp = isNativeApp();
 
-  const translate = (key) => t(language, key);
 
   const missingClientId = !import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
@@ -53,12 +56,12 @@ export default function Login({ language, onLogin }) {
 
     if (mode === "register") {
       if (password !== confirmPassword) {
-        setError("Passwords do not match.");
+        setError(translate("passwordsDoNotMatch"));
         return;
       }
 
       if (password.length < 8) {
-        setError("Password must contain at least 8 characters.");
+        setError(translate("passwordMinLength"));
         return;
       }
     }
@@ -87,7 +90,7 @@ export default function Login({ language, onLogin }) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Authentication failed.");
+        throw new Error(localiseApiError(language, data, "errAuthFailed"));
       }
 
       saveSession(data.token, data.user);
@@ -95,11 +98,7 @@ export default function Login({ language, onLogin }) {
       onLogin(data.user);
 
     } catch (err) {
-      setError(
-        err instanceof TypeError
-          ? "Unable to connect to the server. Please try again."
-          : err.message
-      );
+setError(localiseCaughtError(language, err, "errConnect"));
     } finally {
       setLoading(false);
     }
@@ -123,7 +122,7 @@ export default function Login({ language, onLogin }) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || translate("signInFailed"));
+        throw new Error(localiseApiError(language, data, "errGoogleFailed"));
       }
 
       saveSession(data.token, data.user);
@@ -131,11 +130,7 @@ export default function Login({ language, onLogin }) {
       onLogin(data.user);
 
     } catch (err) {
-      setError(
-        err instanceof TypeError
-          ? translate("signInFailed")
-          : err.message
-      );
+setError(localiseCaughtError(language, err, "signInFailed"));
     } finally {
       setLoading(false);
     }
@@ -159,7 +154,7 @@ export default function Login({ language, onLogin }) {
             <span>
               <span className="rm2-brand-name">RepairMate</span>
               <span className="rm2-brand-sub">
-                Smart device repair assistant
+                {translate("tagline")}
               </span>
             </span>
 
@@ -171,19 +166,17 @@ export default function Login({ language, onLogin }) {
 
           <span className="rm2-chip rm2-showcase-eyebrow">
             <Sparkles size={14} />
-            AI-POWERED DEVICE CARE
+            {translate("aiPoweredDeviceCare")}
           </span>
 
           <h1 className="rm2-showcase-title">
-            <span>Diagnose it.</span>
-            <span>Fix it.</span>
-            <span>Track it.</span>
+            <span>{translate("diagnoseIt")}</span>
+            <span>{translate("fixIt")}</span>
+            <span>{translate("trackIt")}</span>
           </h1>
 
           <p className="rm2-showcase-text">
-            {translate("tagline")} — upload a photo or video of the
-            problem and get a guided repair plan, the right spare part,
-            and a health record for every machine you own.
+{translate("tagline")} — {translate("showcaseText")}
           </p>
 
           <ul className="rm2-feature-list">
@@ -193,10 +186,9 @@ export default function Login({ language, onLogin }) {
                 <Sparkles size={18} />
               </span>
               <span>
-                <strong>AI diagnosis from photo/video</strong>
+                <strong>{translate("featureAiTitle")}</strong>
                 <span>
-                  Point your camera at the fault and know what is wrong
-                  in seconds.
+{translate("featureAiDesc")}
                 </span>
               </span>
             </li>
@@ -206,10 +198,9 @@ export default function Login({ language, onLogin }) {
                 <Activity size={18} />
               </span>
               <span>
-                <strong>Machine health tracking</strong>
+                <strong>{translate("featureHealthTitle")}</strong>
                 <span>
-                  Checkpoints and service history for every device, in
-                  one place.
+{translate("featureHealthDesc")}
                 </span>
               </span>
             </li>
@@ -221,7 +212,7 @@ export default function Login({ language, onLogin }) {
               <span>
                 <strong>English · हिन्दी · ಕನ್ನಡ</strong>
                 <span>
-                  Full interface and AI responses in your language.
+                  {translate("featureLangDesc")}
                 </span>
               </span>
             </li>
@@ -237,8 +228,8 @@ export default function Login({ language, onLogin }) {
             <CheckCircle2 size={18} />
           </span>
           <span>
-            <span className="rm2-float-title">Diagnosis ready</span>
-            <span className="rm2-float-sub">Battery health · 87%</span>
+            <span className="rm2-float-title">{translate("floatDiagnosisReady")}</span>
+            <span className="rm2-float-sub">{translate("floatBatteryHealth", { percent: formatNumber(language, 87) })}</span>
           </span>
         </div>
 
@@ -247,9 +238,9 @@ export default function Login({ language, onLogin }) {
             <Activity size={18} />
           </span>
           <span>
-            <span className="rm2-float-title">Machine health</span>
+            <span className="rm2-float-title">{translate("floatMachineHealth")}</span>
             <span className="rm2-float-sub">
-              Day 14 checkpoint saved
+              {translate("floatCheckpointSaved", { day: formatNumber(language, 14) })}
             </span>
           </span>
         </div>
@@ -259,16 +250,13 @@ export default function Login({ language, onLogin }) {
             <Wrench size={18} />
           </span>
           <span>
-            <span className="rm2-float-title">
-              Spare part identified
-            </span>
-            <span className="rm2-float-sub">Charging port module</span>
+<span className="rm2-float-title">{translate("floatPartIdentified")}</span>
+            <span className="rm2-float-sub">{translate("floatChargingPort")}</span>
           </span>
         </div>
 
         <p className="rm2-showcase-foot">
-          Guided repairs · Spare-part clarity · Service history that
-          stays with your device
+{translate("showcaseFoot")}
         </p>
 
       </section>
@@ -278,6 +266,7 @@ export default function Login({ language, onLogin }) {
       <section className="rm2-login-panel">
 
         <div className="rm2-login-form-wrap rm2-stagger">
+          <LanguageSwitcher id="repairmate-language-login" />
 
           {/* MOBILE BRAND HEADER (shown by CSS on small screens) */}
 
@@ -290,7 +279,7 @@ export default function Login({ language, onLogin }) {
             <span>
               <span className="rm2-brand-name">RepairMate</span>
               <span className="rm2-brand-sub">
-                Smart device repair assistant
+                {translate("tagline")}
               </span>
             </span>
 
@@ -301,15 +290,11 @@ export default function Login({ language, onLogin }) {
           <div className="rm2-login-head">
 
             <h2 className="rm2-login-title">
-              {mode === "login"
-                ? "Welcome back"
-                : "Create your account"}
+{mode === "login" ? translate("welcomeBack") : translate("createAccountTitle")}
             </h2>
 
             <p className="rm2-login-sub">
-              {mode === "login"
-                ? "Sign in to keep diagnosing, fixing and tracking your devices."
-                : "Set up your account in under a minute and run your first diagnosis."}
+{mode === "login" ? translate("loginSubtitle") : translate("registerSubtitle")}
             </p>
 
           </div>
@@ -338,7 +323,7 @@ export default function Login({ language, onLogin }) {
                   : "rm2-tab-btn"
               }
             >
-              Sign In
+              {translate("signIn")}
             </button>
 
             <button
@@ -351,7 +336,7 @@ export default function Login({ language, onLogin }) {
                   : "rm2-tab-btn"
               }
             >
-              Create Account
+              {translate("createAccount")}
             </button>
 
           </div>
@@ -370,7 +355,7 @@ export default function Login({ language, onLogin }) {
                   className="rm2-label"
                   htmlFor="login-username"
                 >
-                  Username
+                  {translate("username")}
                 </label>
 
                 <div className="rm2-input-wrap">
@@ -380,14 +365,14 @@ export default function Login({ language, onLogin }) {
                   <input
                     id="login-username"
                     type="text"
-                    placeholder="Enter your username"
+                    placeholder={translate("usernamePlaceholder")}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="rm2-input"
                     minLength={3}
                     maxLength={30}
                     pattern="[a-zA-Z0-9_]+"
-                    title="Use 3-30 letters, numbers, or underscores."
+                    title={translate("usernameTitle")}
                     autoComplete="username"
                     required
                   />
@@ -395,7 +380,7 @@ export default function Login({ language, onLogin }) {
                 </div>
 
                 <p className="rm2-hint">
-                  3–30 letters, numbers, or underscores.
+                  {translate("usernameHint")}
                 </p>
 
               </div>
@@ -407,7 +392,7 @@ export default function Login({ language, onLogin }) {
             <div className="rm2-field">
 
               <label className="rm2-label" htmlFor="login-email">
-                Email Address
+                {translate("emailAddress")}
               </label>
 
               <div className="rm2-input-wrap">
@@ -417,7 +402,7 @@ export default function Login({ language, onLogin }) {
                 <input
                   id="login-email"
                   type="email"
-                  placeholder="Enter your email"
+                  placeholder={translate("emailPlaceholder")}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="rm2-input"
@@ -434,7 +419,7 @@ export default function Login({ language, onLogin }) {
             <div className="rm2-field">
 
               <label className="rm2-label" htmlFor="login-password">
-                Password
+                {translate("password")}
               </label>
 
               <div className="rm2-input-wrap">
@@ -444,7 +429,7 @@ export default function Login({ language, onLogin }) {
                 <input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
+                  placeholder={translate("passwordPlaceholder")}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="rm2-input"
@@ -460,7 +445,7 @@ export default function Login({ language, onLogin }) {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={
-                    showPassword ? "Hide password" : "Show password"
+                    showPassword ? translate("hidePassword") : translate("showPassword")
                   }
                   aria-pressed={showPassword}
                   className="rm2-eye"
@@ -486,7 +471,7 @@ export default function Login({ language, onLogin }) {
                   className="rm2-label"
                   htmlFor="login-confirm-password"
                 >
-                  Confirm Password
+                  {translate("confirmPassword")}
                 </label>
 
                 <div className="rm2-input-wrap">
@@ -496,7 +481,7 @@ export default function Login({ language, onLogin }) {
                   <input
                     id="login-confirm-password"
                     type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm your password"
+                    placeholder={translate("confirmPasswordPlaceholder")}
                     value={confirmPassword}
                     onChange={(e) =>
                       setConfirmPassword(e.target.value)
@@ -512,9 +497,7 @@ export default function Login({ language, onLogin }) {
                       setShowConfirmPassword(!showConfirmPassword)
                     }
                     aria-label={
-                      showConfirmPassword
-                        ? "Hide confirm password"
-                        : "Show confirm password"
+showConfirmPassword ? translate("hideConfirmPassword") : translate("showConfirmPassword")
                     }
                     aria-pressed={showConfirmPassword}
                     className="rm2-eye"
@@ -544,9 +527,10 @@ export default function Login({ language, onLogin }) {
 
             {mode === "register" && (
               <p className="rm2-hint">
-                By creating an account you agree to our{" "}
-                <a href="/terms">Terms of Service</a> and{" "}
-                <a href="/privacy">Privacy Policy</a>.
+                {translate("agreePrefix")}{" "}
+                <a href="/terms">{translate("termsOfService")}</a>{" "}
+                {translate("agreeAnd")}{" "}
+                <a href="/privacy">{translate("privacyPolicy")}</a>.
               </p>
             )}
 
@@ -557,26 +541,23 @@ export default function Login({ language, onLogin }) {
                   onClick={() => setShowForgot((current) => !current)}
                   aria-expanded={showForgot}
                 >
-                  Forgot password?
+                  {translate("forgotPassword")}
                 </button>
                 {showForgot && (
                   <p className="rm2-forgot-note">
-                    {nativeApp
-                      ? "Password reset by email is not available in the app yet. "
-                      : "Password reset by email is not available yet. "}
+{nativeApp ? translate("forgotUnavailableApp") : translate("forgotUnavailable")}{" "}
                     {SUPPORT_EMAIL ? (
                       <>
-                        Email{" "}
+                        {translate("forgotEmailPrefix")}{" "}
                         <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("RepairMate password help")}`}>
                           {SUPPORT_EMAIL}
                         </a>{" "}
-                        from your account email and we will help you regain access.
+                        {translate("forgotEmailSuffix")}
                       </>
                     ) : (
-                      "Contact support using the email on our Google Play store listing from your account email and we will help you regain access."
+                      translate("forgotListingSuffix")
                     )}{" "}
-                    If you signed up with Google on the website, use Continue
-                    with Google there.
+{translate("forgotGoogleSuffix")}
                   </p>
                 )}
               </div>
@@ -594,15 +575,13 @@ export default function Login({ language, onLogin }) {
 
                 <>
                   <LoaderCircle size={17} />
-                  Please wait...
+                  {translate("pleaseWait")}
                 </>
 
               ) : (
 
                 <>
-                  {mode === "login"
-                    ? "Sign In"
-                    : "Create Account"}
+{mode === "login" ? translate("signIn") : translate("createAccount")}
                   <ArrowRight size={18} />
                 </>
 
@@ -616,7 +595,7 @@ export default function Login({ language, onLogin }) {
 
           {!nativeApp && (
             <div className="rm2-divider">
-              <span>OR CONTINUE WITH</span>
+              <span>{translate("orContinueWith")}</span>
             </div>
           )}
 
@@ -628,14 +607,13 @@ export default function Login({ language, onLogin }) {
             {nativeApp ? (
 
               <p className="rm2-native-note">
-                In the Android app, sign in with your email and password.
-                Google Sign-In is available on the RepairMate website.
+{translate("nativeSignInNote")}
               </p>
 
             ) : missingClientId ? (
 
               <p className="rm2-alert-error">
-                Google Sign-In is currently unavailable.
+                {translate("googleUnavailable")}
               </p>
 
             ) : loading ? (
@@ -662,15 +640,15 @@ export default function Login({ language, onLogin }) {
           {/* FOOTER */}
 
           <p className="rm2-login-foot">
-            Secure authentication powered by RepairMate.
+            {translate("secureAuthFoot")}
           </p>
 
-          <nav className="rm2-login-legal" aria-label="Legal">
-            <a href="/privacy">Privacy Policy</a>
+          <nav className="rm2-login-legal" aria-label={translate("legalNav")}>
+            <a href="/privacy">{translate("privacyPolicy")}</a>
             <span aria-hidden="true">·</span>
-            <a href="/terms">Terms of Service</a>
+            <a href="/terms">{translate("termsOfService")}</a>
             <span aria-hidden="true">·</span>
-            <a href="/delete-account">Delete account</a>
+            <a href="/delete-account">{translate("deleteAccount")}</a>
           </nav>
 
         </div>

@@ -16,14 +16,17 @@ import {
 
 import { API_BASE, authFetch } from "../api";
 import { AiDisclosure, AiReportButton } from "./AiSafety";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import AiResult from "./AiResult";
+import { useLanguage } from "../i18n/useLanguage";
+import { categoryLabel, formatDate, formatNumber } from "../i18n/translations";
+import { localiseApiError, localiseCaughtError } from "../i18n/errors";
 
 const API_URL = `${API_BASE}/api`;
 
 const CHECKPOINTS = [1, 7, 14, 28];
 
 export default function MachineHealth({ devices, onBack }) {
+  const { language, t } = useLanguage();
   const [deviceId, setDeviceId] = useState("");
   const [checkpointDay, setCheckpointDay] = useState("1");
   const [problem, setProblem] = useState("");
@@ -51,15 +54,7 @@ export default function MachineHealth({ devices, onBack }) {
     (device) => String(device.id) === String(deviceId)
   );
 
-  const formatDate = (value) => {
-    if (!value) return "Date unavailable";
-
-    const date = new Date(value);
-
-    return Number.isNaN(date.getTime())
-      ? "Date unavailable"
-      : date.toLocaleString();
-  };
+  const formatRecordDate = (value) => formatDate(language, value);
 
   const fetchRecords = async () => {
     if (!deviceId) {
@@ -82,13 +77,13 @@ export default function MachineHealth({ devices, onBack }) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Unable to load health records.");
+        throw new Error(localiseApiError(language, data, "errHealthLoad"));
       }
 
       setRecords(Array.isArray(data.records) ? data.records : []);
     } catch (err) {
       console.error("Fetch health records failed:", err);
-      setError(err.message || "Unable to load health records.");
+      setError(localiseCaughtError(language, err, "errHealthLoad"));
     } finally {
       setLoadingRecords(false);
     }
@@ -109,17 +104,17 @@ export default function MachineHealth({ devices, onBack }) {
     setComparisonMessage("");
 
     if (!deviceId) {
-      setError("Please register a device before monitoring its health.");
+      setError(t("healthRegisterFirst"));
       return;
     }
 
     if (!media) {
-      setError("Please select an image or video to upload.");
+      setError(t("healthSelectMedia"));
       return;
     }
 
     if (media.size > 25 * 1024 * 1024) {
-      setError("The maximum upload size is 25 MB.");
+      setError(t("healthMaxSize"));
       return;
     }
 
@@ -129,6 +124,7 @@ export default function MachineHealth({ devices, onBack }) {
     formData.append("device_id", deviceId);
     formData.append("checkpoint_day", checkpointDay);
     formData.append("problem", problem.trim());
+    formData.append("language", language);
 
     setUploading(true);
 
@@ -141,12 +137,10 @@ export default function MachineHealth({ devices, onBack }) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Health analysis failed.");
+        throw new Error(localiseApiError(language, data, "errHealthCreate"));
       }
 
-      setSuccess(
-        `Day ${checkpointDay} health record saved successfully!`
-      );
+setSuccess(t("healthSavedDay", { day: formatNumber(language, checkpointDay) }));
 
       setMedia(null);
       setProblem("");
@@ -160,7 +154,7 @@ export default function MachineHealth({ devices, onBack }) {
       await fetchRecords();
     } catch (err) {
       console.error("Upload health record failed:", err);
-      setError(err.message || "Could not upload health record.");
+      setError(localiseCaughtError(language, err, "errHealthCreate"));
     } finally {
       setUploading(false);
     }
@@ -176,35 +170,30 @@ export default function MachineHealth({ devices, onBack }) {
 
     try {
       const response = await authFetch(
-        `${API_URL}/health-records/${deviceId}/compare`
+        `${API_URL}/health-records/${deviceId}/compare?language=${language}`
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Comparison failed.");
+        throw new Error(localiseApiError(language, data, "errHealthCompare"));
       }
 
       if (data.comparison) {
         setComparison(data.comparison);
       } else {
-        setComparisonMessage(
-          data.message ||
-            "Upload records from at least two checkpoints to compare observations."
-        );
+setComparisonMessage(t("healthCompareNeedTwo"));
       }
     } catch (err) {
       console.error("Compare health records failed:", err);
-      setError(err.message || "Unable to compare health records.");
+      setError(localiseCaughtError(language, err, "errHealthCompare"));
     } finally {
       setComparing(false);
     }
   };
 
   const handleDelete = async (record) => {
-    const confirmed = window.confirm(
-      `Delete the Day ${record.checkpoint_day} health record? This cannot be undone.`
-    );
+const confirmed = window.confirm(t("healthDeleteConfirm", { day: formatNumber(language, record.checkpoint_day) }));
 
     if (!confirmed) return;
 
@@ -221,19 +210,19 @@ export default function MachineHealth({ devices, onBack }) {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Could not delete health record.");
+        throw new Error(localiseApiError(language, data, "errHealthDelete"));
       }
 
       setRecords((current) =>
         current.filter((item) => item.id !== record.id)
       );
 
-      setSuccess("Health record deleted successfully.");
+      setSuccess(t("healthDeleted"));
       setComparison("");
       setComparisonMessage("");
     } catch (err) {
       console.error("Delete health record failed:", err);
-      setError(err.message || "Unable to delete health record.");
+      setError(localiseCaughtError(language, err, "errHealthDelete"));
     } finally {
       setDeletingId(null);
     }
@@ -247,19 +236,18 @@ export default function MachineHealth({ devices, onBack }) {
     <div className="rm2-stagger">
       <button type="button" onClick={onBack} className="rm2-back">
         <ArrowLeft size={18} />
-        Back to Dashboard
+        {t("backToDashboard")}
       </button>
 
       {/* Page heading */}
       <section className="rm2-health-hero">
         <span className="rm2-chip rm2-chip-blue blue">
           <Activity size={13} />
-          Device health tracking
+          {t("deviceHealthTracking")}
         </span>
-        <h2>Machine Health Monitoring</h2>
+        <h2>{t("machineHealthMonitoring")}</h2>
         <p className="rm2-sub">
-          Track visible changes in your devices over time with AI-assisted
-          observations and a monitoring timeline.
+{t("machineHealthSub")}
         </p>
 
         <div className="rm2-checkpoints">
@@ -271,10 +259,10 @@ export default function MachineHealth({ devices, onBack }) {
                 className={`rm2-checkpoint${completed ? " is-done" : ""}`}
               >
                 <span>
-                  Day {day}
+                  {t("dayLabel", { day: formatNumber(language, day) })}
                   {completed ? <CheckCircle2 size={18} /> : <Clock size={18} />}
                 </span>
-                <p>{completed ? "Record available" : "Awaiting record"}</p>
+                <p>{completed ? t("recordAvailable") : t("awaitingRecord")}</p>
               </div>
             );
           })}
@@ -290,7 +278,7 @@ export default function MachineHealth({ devices, onBack }) {
             type="button"
             onClick={() => setError("")}
             className="rm2-icon-btn"
-            aria-label="Dismiss error"
+            aria-label={t("dismissError")}
           >
             <X size={18} />
           </button>
@@ -308,11 +296,10 @@ export default function MachineHealth({ devices, onBack }) {
       <section className="rm2-panel">
         <div className="rm2-panel-head">
           <div>
-            <p className="rm2-eyebrow">New health record</p>
-            <h3 className="rm2-panel-title">Inspect your device</h3>
+            <p className="rm2-eyebrow">{t("newHealthRecord")}</p>
+            <h3 className="rm2-panel-title">{t("inspectDevice")}</h3>
             <p className="rm2-panel-sub">
-              Upload a clear photo or short video. Use similar angles and
-              lighting at each checkpoint for more meaningful observations.
+{t("inspectDeviceSub")}
             </p>
           </div>
           <div className="rm2-icon-tile rm2-icon-tile-indigo indigo">
@@ -324,10 +311,9 @@ export default function MachineHealth({ devices, onBack }) {
           <div className="rm2-alert-warning" role="status">
             <AlertCircle size={18} />
             <div>
-              <strong>No registered devices found</strong>
+              <strong>{t("noRegisteredDevices")}</strong>
               <p>
-                Add a device under My Devices before creating a health
-                record.
+{t("addDeviceBeforeHealth")}
               </p>
             </div>
           </div>
@@ -336,7 +322,7 @@ export default function MachineHealth({ devices, onBack }) {
             <div className="rm2-grid-2">
               <div className="rm2-field">
                 <label htmlFor="health-device" className="rm2-label">
-                  Select device
+                  {t("selectDevice")}
                 </label>
                 <select
                   id="health-device"
@@ -356,14 +342,14 @@ export default function MachineHealth({ devices, onBack }) {
                 </select>
                 {selectedDevice && (
                   <p className="rm2-hint">
-                    {selectedDevice.category} · {selectedDevice.model}
+                    {categoryLabel(language, selectedDevice.category)} · {selectedDevice.model}
                   </p>
                 )}
               </div>
 
               <div className="rm2-field">
                 <label htmlFor="health-checkpoint" className="rm2-label">
-                  Monitoring checkpoint
+                  {t("monitoringCheckpoint")}
                 </label>
                 <select
                   id="health-checkpoint"
@@ -373,7 +359,7 @@ export default function MachineHealth({ devices, onBack }) {
                 >
                   {CHECKPOINTS.map((day) => (
                     <option key={day} value={day}>
-                      Day {day}
+                      {t("dayLabel", { day: formatNumber(language, day) })}
                     </option>
                   ))}
                 </select>
@@ -382,7 +368,7 @@ export default function MachineHealth({ devices, onBack }) {
 
             <div className="rm2-field">
               <label htmlFor="health-media-input" className="rm2-label">
-                Upload image or video
+                {t("uploadImageVideo")}
               </label>
               <label
                 htmlFor="health-media-input"
@@ -395,13 +381,13 @@ export default function MachineHealth({ devices, onBack }) {
                     <FileImage size={19} />
                   )}
                 </span>
-                <strong>{media ? media.name : "Choose a photo or video"}</strong>
+                <strong>{media ? media.name : t("choosePhotoVideo")}</strong>
                 <span className="rm2-hint">
-                  JPG, PNG, WEBP, GIF, MP4, WEBM or MOV · Maximum 25 MB
+                  {t("fileFormatsHint")} · 25 MB
                 </span>
                 <span className="rm2-btn rm2-btn-primary">
                   <Upload size={16} />
-                  Browse files
+                  {t("browseFiles")}
                 </span>
               </label>
 
@@ -428,14 +414,14 @@ export default function MachineHealth({ devices, onBack }) {
                   className="rm2-btn rm2-btn-danger"
                 >
                   <X size={15} />
-                  Remove selected file
+                  {t("removeSelectedFile")}
                 </button>
               )}
             </div>
 
             <div className="rm2-field">
               <label htmlFor="health-observations" className="rm2-label">
-                Your observations <span>(optional)</span>
+                {t("yourObservations")} <span>({t("optional")})</span>
               </label>
               <textarea
                 id="health-observations"
@@ -443,10 +429,10 @@ export default function MachineHealth({ devices, onBack }) {
                 onChange={(event) => setProblem(event.target.value)}
                 rows={3}
                 maxLength={1500}
-                placeholder="Example: The outer casing has a new scratch near the charging port."
+                placeholder={t("observationExample")}
                 className="rm2-textarea"
               />
-              <p className="rm2-hint">{problem.length}/1500</p>
+              <p className="rm2-hint">{t("charactersCount", { count: formatNumber(language, problem.length), max: formatNumber(language, 1500) })}</p>
             </div>
 
             <AiDisclosure />
@@ -459,12 +445,12 @@ export default function MachineHealth({ devices, onBack }) {
               {uploading ? (
                 <>
                   <RefreshCw size={18} className="rm2-spin" />
-                  Analyzing device...
+                  {t("analyzingDevice")}
                 </>
               ) : (
                 <>
                   <Activity size={18} />
-                  Analyze &amp; Save Record
+                  {t("analyzeSaveRecord")}
                 </>
               )}
             </button>
@@ -476,10 +462,10 @@ export default function MachineHealth({ devices, onBack }) {
       <section className="rm2-panel">
         <div className="rm2-panel-head">
           <div>
-            <p className="rm2-eyebrow">Monitoring history</p>
-            <h3 className="rm2-panel-title">Health Timeline</h3>
+            <p className="rm2-eyebrow">{t("monitoringHistory")}</p>
+            <h3 className="rm2-panel-title">{t("healthTimeline")}</h3>
             <p className="rm2-panel-sub">
-              Saved observations for the selected device.
+              {t("healthTimelineSub")}
             </p>
           </div>
           <div className="rm2-head-actions">
@@ -493,7 +479,7 @@ export default function MachineHealth({ devices, onBack }) {
                 size={16}
                 className={loadingRecords ? "rm2-spin" : undefined}
               />
-              Refresh
+              {t("refresh")}
             </button>
             <button
               type="button"
@@ -506,7 +492,7 @@ export default function MachineHealth({ devices, onBack }) {
               ) : (
                 <Activity size={16} />
               )}
-              Compare records
+              {t("compareRecords")}
             </button>
           </div>
         </div>
@@ -514,17 +500,16 @@ export default function MachineHealth({ devices, onBack }) {
         {loadingRecords ? (
           <div className="rm2-loading" role="status">
             <RefreshCw size={19} className="rm2-spin" />
-            <p>Loading health timeline...</p>
+            <p>{t("loadingHealthTimeline")}</p>
           </div>
         ) : records.length === 0 ? (
           <div className="rm2-empty">
             <span className="rm2-empty-icon">
               <Activity size={22} />
             </span>
-            <h4>No health records yet</h4>
+            <h4>{t("noHealthRecordsTitle")}</h4>
             <p className="rm2-sub">
-              Upload your first image or video to begin tracking visible
-              changes in this device.
+{t("noHealthRecordsDesc")}
             </p>
           </div>
         ) : (
@@ -541,13 +526,13 @@ export default function MachineHealth({ devices, onBack }) {
                     )}
                   </div>
                   <div>
-                    <h4>Day {record.checkpoint_day} · Health Report</h4>
+                    <h4>{t("healthReportDay", { day: formatNumber(language, record.checkpoint_day) })}</h4>
                     <p className="rm2-hint">
-                      <Calendar size={13} /> {formatDate(record.created_at)}
+                      <Calendar size={13} /> {formatRecordDate(record.created_at)}
                     </p>
                   </div>
                   <span className="rm2-chip rm2-chip-blue blue">
-                    {record.media_type} analysis
+                    {t("mediaAnalysis", { type: record.media_type === "video" ? t("videoWord") : t("imageWord") })}
                   </span>
                   <button
                     type="button"
@@ -560,23 +545,10 @@ export default function MachineHealth({ devices, onBack }) {
                     ) : (
                       <Trash2 size={16} />
                     )}
-                    Delete
+                    {t("delete")}
                   </button>
                 </div>
-                <div className="rm2-markdown">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      table: ({ children }) => (
-                        <div className="rm2-table-wrap">
-                          <table>{children}</table>
-                        </div>
-                      ),
-                    }}
-                  >
-                    {record.observations || "No observations available."}
-                  </ReactMarkdown>
-                </div>
+                <AiResult text={record.observations || t("noObservations")} />
                 <AiReportButton
                   context={`machine-health:${record.id}`}
                   output={record.observations || ""}
@@ -593,37 +565,21 @@ export default function MachineHealth({ devices, onBack }) {
                 <Activity size={20} />
               </div>
               <div>
-                <h4 className="rm2-panel-title">Health Comparison</h4>
+                <h4 className="rm2-panel-title">{t("healthComparisonTitle")}</h4>
                 <p className="rm2-panel-sub">
-                  AI-assisted comparison of saved observations
+                  {t("healthComparisonSub")}
                 </p>
               </div>
             </div>
 
             {comparison ? (
-              <div className="rm2-markdown">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    table: ({ children }) => (
-                      <div className="rm2-table-wrap">
-                        <table>{children}</table>
-                      </div>
-                    ),
-                  }}
-                >
-                  {comparison}
-                </ReactMarkdown>
-              </div>
+              <AiResult text={comparison} />
             ) : (
               <p className="rm2-sub">{comparisonMessage}</p>
             )}
 
             <p className="rm2-hint">
-              These results summarize written AI observations. They do not
-              establish a definitive mechanical diagnosis or prove physical
-              deterioration. Visual analysis cannot assess audio or hidden
-              internal components.
+{t("comparisonNote")}
             </p>
             {comparison && (
               <AiReportButton context="machine-health:comparison" output={comparison} />
@@ -633,9 +589,7 @@ export default function MachineHealth({ devices, onBack }) {
       </section>
 
       <p className="rm2-hint">
-        Safety note: AI observations are informational, not a substitute for
-        qualified inspection. Stop using a device if you notice smoke,
-        sparks, burning smells, or electrical shocks.
+{t("healthSafetyNote")}
       </p>
     </div>
   );

@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { getSavedLanguage, t } from "./i18n/translations";
 
 // Production builds must never fall back to a developer machine. The
 // .env.production file pins this too; this is the belt-and-braces default
@@ -68,8 +69,8 @@ export async function authFetch(url, options = {}) {
       typeof navigator !== "undefined" && navigator.onLine === false;
     throw new Error(
       offline
-        ? "You appear to be offline. Check your connection and try again."
-        : "Unable to connect to RepairMate. Please try again.",
+        ? t(getSavedLanguage(), "errOffline")
+        : t(getSavedLanguage(), "errConnect"),
       { cause: err }
     );
   }

@@ -1,4 +1,13 @@
-import { t } from "./i18n/translations";
+import {
+  categoryLabel,
+  formatDate as formatDateI18n,
+  formatNumber,
+  modelLabel,
+  statusLabel,
+} from "./i18n/translations";
+import { useLanguage } from "./i18n/useLanguage";
+import { localiseApiError, localiseCaughtError } from "./i18n/errors";
+import AiResult from "./components/AiResult";
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
@@ -29,9 +38,6 @@ import {
   Settings as SettingsIcon,
   WifiOff,
 } from "lucide-react";
-
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 
 import ReportIssue from "./components/ReportIssue";
 import Settings from "./components/Settings";
@@ -84,16 +90,7 @@ const [deviceForm, setDeviceForm] = useState({
   model: "",
   nickname: "",
 });
-const [language, setLanguage] = useState(
-  () => localStorage.getItem("repairmate-language") || "en"
-);
-
-const changeLanguage = (newLanguage) => {
-  setLanguage(newLanguage);
-  localStorage.setItem("repairmate-language", newLanguage);
-};
-
-const translate = (key) => t(language, key);
+const { language, changeLanguage, t: translate } = useLanguage();
 
 const deviceCategories = {
   Smartphone: [
@@ -133,7 +130,7 @@ const fetchDevices = async () => {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Unable to load devices.");
+      throw new Error(localiseApiError(language, data, "errDevicesLoad"));
     }
 
     setDevices(
@@ -145,9 +142,7 @@ const fetchDevices = async () => {
 );
   } catch (err) {
     console.error("Fetch devices error:", err);
-    setDevicesError(
-      err.message || "Unable to load devices. Please try again."
-    );
+setDevicesError(localiseCaughtError(language, err, "errDevicesLoad"));
   } finally {
     setDevicesLoading(false);
   }
@@ -178,7 +173,7 @@ const handleAddDevice = async (event) => {
   const { category, brand, model, nickname } = deviceForm;
 
   if (!category || !brand || !model.trim()) {
-    setDevicesError("Please select a category and brand and enter a model.");
+    setDevicesError(translate("errDeviceFieldsRequired"));
     return;
   }
 
@@ -201,7 +196,7 @@ const handleAddDevice = async (event) => {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Unable to register device.");
+      throw new Error(localiseApiError(language, data, "errDeviceRegister"));
     }
 
     setDevices((current) => [data.device, ...current]);
@@ -214,19 +209,17 @@ const handleAddDevice = async (event) => {
     });
 
     setShowAddDevice(false);
-    setDeviceMessage("Device registered successfully!");
+    setDeviceMessage(translate("deviceRegistered"));
   } catch (err) {
     console.error("Add device error:", err);
-    setDevicesError(err.message || "Unable to register device.");
+    setDevicesError(localiseCaughtError(language, err, "errDeviceRegister"));
   } finally {
     setSavingDevice(false);
   }
 };
 
 const handleDeleteDevice = async (deviceId) => {
-  const confirmed = window.confirm(
-    "Are you sure you want to remove this device?"
-  );
+const confirmed = window.confirm(translate("deleteConfirmation"));
 
   if (!confirmed) return;
 
@@ -241,17 +234,17 @@ const handleDeleteDevice = async (deviceId) => {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Unable to delete device.");
+      throw new Error(localiseApiError(language, data, "errDeviceDelete"));
     }
 
     setDevices((current) =>
       current.filter((device) => device.id !== deviceId)
     );
 
-    setDeviceMessage("Device removed successfully.");
+    setDeviceMessage(translate("deviceRemoved"));
   } catch (err) {
     console.error("Delete device error:", err);
-    setDevicesError(err.message || "Unable to delete device.");
+    setDevicesError(localiseCaughtError(language, err, "errDeviceDelete"));
   }
 };
 
@@ -281,11 +274,11 @@ const getDeviceIcon = (category) => {
   try {
     const response = await authFetch(`${API_URL}/history`);
 
-    if (!response.ok) {
-      throw new Error("Could not load repair history.");
-    }
+    const data = await response.json().catch(() => ({}));
 
-    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(localiseApiError(language, data, "errHistoryLoad"));
+    }
 
     // Support both a direct array and an object containing history.
     const historyRecords = Array.isArray(data)
@@ -297,13 +290,11 @@ const getDeviceIcon = (category) => {
     setRepairs(historyRecords);
   } catch (err) {
     console.error("Repair history error:", err);
-    setError(
-      err.message || "Unable to load repair history. Please try again."
-    );
+setError(localiseCaughtError(language, err, "errHistoryLoad"));
   } finally {
     setLoading(false);
   }
-}, []);
+}, [language]);
 
   useEffect(() => {
     if (user) fetchHistory();
@@ -394,20 +385,7 @@ const getDeviceIcon = (category) => {
     setPage("dashboard");
   };
 
-  const formatDate = (dateValue) => {
-    if (!dateValue) return "Date unavailable";
-
-    const date = new Date(dateValue);
-
-    if (Number.isNaN(date.getTime())) {
-      return "Date unavailable";
-    }
-
-    return date.toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  };
+  const formatDate = (dateValue) => formatDateI18n(language, dateValue);
 
   const getStatusClass = (status) => {
     switch ((status || "").toLowerCase()) {
@@ -440,12 +418,12 @@ const getDeviceIcon = (category) => {
         </div>
 
         <span className={getStatusClass(repair.status)}>
-          {repair.status || "Diagnosed"}
+          {statusLabel(language, repair.status)}
         </span>
       </div>
 
       <div className="rm2-repair-foot">
-        <p className="rm2-repair-meta">Repair ID: #{repair.id}</p>
+        <p className="rm2-repair-meta">{translate("repairId", { id: formatNumber(language, repair.id) })}</p>
 
         <div className="rm2-repair-actions">
           <button
@@ -453,14 +431,12 @@ const getDeviceIcon = (category) => {
             className="rm2-btn rm2-btn-secondary"
           >
             <Eye size={17} aria-hidden="true" />
-            View Diagnosis
+            {translate("viewDiagnosis")}
           </button>
 
           <button
             onClick={async () => {
-  const confirmed = window.confirm(
-    "Are you sure you want to permanently delete this diagnosis?"
-  );
+const confirmed = window.confirm(translate("deleteDiagnosisConfirm"));
 
   if (!confirmed) return;
 
@@ -478,13 +454,11 @@ const getDeviceIcon = (category) => {
     try {
       data = responseText ? JSON.parse(responseText) : {};
     } catch {
-      throw new Error(
-        `Server returned an unexpected response: ${responseText.slice(0, 200)}`
-      );
+throw new Error(translate("errGeneric"));
     }
 
     if (!response.ok) {
-      throw new Error(data.error || `Request failed (${response.status})`);
+      throw new Error(localiseApiError(language, data, "errHistoryDelete"));
     }
 
     setRepairs((current) =>
@@ -499,18 +473,18 @@ const getDeviceIcon = (category) => {
         : current
     );
 
-    window.alert("Diagnosis deleted successfully! ✅");
+    window.alert(translate("diagnosisDeleted"));
   } catch (err) {
     console.error("Delete diagnosis error:", err);
-    window.alert(`Delete failed: ${err.message}`);
+    window.alert(translate("deleteFailed", { message: localiseCaughtError(language, err, "errHistoryDelete") }));
   }
 }}
             className="rm2-btn rm2-btn-danger"
-            title="Delete diagnosis"
-            aria-label={`Delete diagnosis for ${repair.device}`}
+            title={translate("deleteDiagnosis")}
+            aria-label={translate("deleteDiagnosisFor", { device: repair.device })}
           >
             <Trash2 size={17} aria-hidden="true" />
-            Delete
+            {translate("delete")}
           </button>
         </div>
       </div>
@@ -532,7 +506,7 @@ const getDeviceIcon = (category) => {
   if (legalPage) return legalPage;
 
   if (!user) {
-    return <Login language={language} onLogin={setUser} />;
+    return <Login onLogin={setUser} />;
   }
 
   const openHealth = () => {
@@ -567,30 +541,30 @@ const getDeviceIcon = (category) => {
     },
     {
       id: "stores",
-      label: "Stores Near Me",
+      label: translate("storesNearMe"),
       Icon: Store,
       onClick: () => setPage("stores"),
     },
     {
       id: "settings",
-      label: "Settings",
+      label: translate("settings"),
       Icon: SettingsIcon,
       onClick: () => setPage("settings"),
     },
   ];
 
   const bottomNavItems = [
-    { id: "dashboard", label: "Home", Icon: Home, onClick: openDashboard },
-    { id: "devices", label: "Devices", Icon: Smartphone, onClick: openDevices },
-    { id: "history", label: "History", Icon: History, onClick: openHistory },
-    { id: "health", label: "Health", Icon: Activity, onClick: openHealth },
+    { id: "dashboard", label: translate("home"), Icon: Home, onClick: openDashboard },
+    { id: "devices", label: translate("devicesShort"), Icon: Smartphone, onClick: openDevices },
+    { id: "history", label: translate("historyShort"), Icon: History, onClick: openHistory },
+    { id: "health", label: translate("healthShort"), Icon: Activity, onClick: openHealth },
   ];
 
   const statCards = [
     {
       variant: "indigo",
       label: translate("savedDiagnoses"),
-      value: repairs.length,
+      value: formatNumber(language, repairs.length),
       Icon: Wrench,
       chipVariant: "blue",
       chipLabel: translate("aiPowered"),
@@ -599,9 +573,12 @@ const getDeviceIcon = (category) => {
     {
       variant: "amber",
       label: translate("activeRepairs"),
-      value: repairs.filter(
-        (repair) => repair.status?.toLowerCase() === "in progress"
-      ).length,
+      value: formatNumber(
+        language,
+        repairs.filter(
+          (repair) => repair.status?.toLowerCase() === "in progress"
+        ).length
+      ),
       Icon: Activity,
       chipVariant: "amber",
       chipLabel: translate("inProgress"),
@@ -610,9 +587,12 @@ const getDeviceIcon = (category) => {
     {
       variant: "emerald",
       label: translate("completedRepairs"),
-      value: repairs.filter(
-        (repair) => repair.status?.toLowerCase() === "completed"
-      ).length,
+      value: formatNumber(
+        language,
+        repairs.filter(
+          (repair) => repair.status?.toLowerCase() === "completed"
+        ).length
+      ),
       Icon: CheckCircle2,
       chipVariant: "green",
       chipLabel: translate("completed"),
@@ -639,7 +619,7 @@ const getDeviceIcon = (category) => {
       {!isOnline && (
         <div className="rm2-offline-banner" role="alert">
           <WifiOff size={16} aria-hidden="true" />
-          You are offline. Some features need a connection.
+          {translate("offlineBanner")}
         </div>
       )}
       {/* Desktop Sidebar */}
@@ -685,11 +665,11 @@ const getDeviceIcon = (category) => {
           </button>
 
           <div className="rm2-login-legal">
-            <a href="/privacy">Privacy</a>
+            <a href="/privacy">{translate("privacyShort")}</a>
             <span aria-hidden="true">·</span>
-            <a href="/terms">Terms</a>
+            <a href="/terms">{translate("termsShort")}</a>
             <span aria-hidden="true">·</span>
-            <a href="/delete-account">Delete account</a>
+            <a href="/delete-account">{translate("deleteAccount")}</a>
           </div>
 
           <div className="rm2-lang">
@@ -861,18 +841,14 @@ const getDeviceIcon = (category) => {
 
                   <h4>{translate("workspaceReady")}</h4>
 
-                  <p>
-                    Start by reporting a device problem. RepairMate will
-                    generate an AI-assisted diagnosis that you can save
-                    and revisit later.
-                  </p>
+<p>{translate("workspaceDescription")}</p>
 
                   <button
                     onClick={() => setPage("report")}
                     className="rm2-btn rm2-btn-primary"
                   >
                     <Plus size={17} aria-hidden="true" />
-                    Diagnose your first issue
+                    {translate("diagnoseFirstIssue")}
                   </button>
                 </div>
               )}
@@ -905,7 +881,7 @@ const getDeviceIcon = (category) => {
                   <span className="rm2-quick-icon" aria-hidden="true">
                     <History size={20} />
                   </span>
-                  <span>Repair History</span>
+                  <span>{translate("repairHistory")}</span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
@@ -918,7 +894,7 @@ const getDeviceIcon = (category) => {
           <div className="rm2-page rm2-stagger" key={page}>
             <button onClick={openDashboard} className="rm2-back">
               <ArrowLeft size={18} aria-hidden="true" />
-              Back to Dashboard
+              {translate("backToDashboard")}
             </button>
 
             {selectedRepair ? (
@@ -928,10 +904,10 @@ const getDeviceIcon = (category) => {
                   className="rm2-back"
                 >
                   <ArrowLeft size={18} aria-hidden="true" />
-                  Back to Repair History
+                  {translate("backToHistory")}
                 </button>
 
-                <p className="rm2-eyebrow">Repair #{selectedRepair.id}</p>
+                <p className="rm2-eyebrow">{translate("repairNumber", { id: formatNumber(language, selectedRepair.id) })}</p>
 
                 <h2 className="rm2-hero-title">{selectedRepair.device}</h2>
 
@@ -939,7 +915,7 @@ const getDeviceIcon = (category) => {
 
                 <div className="rm2-repair-meta">
                   <span className={getStatusClass(selectedRepair.status)}>
-                    {selectedRepair.status || "Diagnosed"}
+                    {statusLabel(language, selectedRepair.status)}
                   </span>
 
                   <span className="rm2-chip blue">
@@ -948,13 +924,9 @@ const getDeviceIcon = (category) => {
                   </span>
                 </div>
 
-                <h3 className="rm2-panel-title">AI Diagnosis</h3>
+                <h3 className="rm2-panel-title">{translate("aiDiagnosis")}</h3>
 
-                <div className="rm2-markdown">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {selectedRepair.diagnosis || "No diagnosis available."}
-                  </ReactMarkdown>
-                </div>
+<AiResult text={selectedRepair.diagnosis || translate("noDiagnosis")} />
 
                 <AiDisclosure compact />
                 <AiReportButton
@@ -969,9 +941,9 @@ const getDeviceIcon = (category) => {
                     <p className="rm2-eyebrow">
                       {translate("repairHistory")}
                     </p>
-                    <h2>Repair History</h2>
+                    <h2>{translate("repairHistory")}</h2>
                     <p className="rm2-sub">
-                      View your previously generated AI diagnoses.
+                      {translate("historySubtitle")}
                     </p>
                   </div>
 
@@ -982,7 +954,7 @@ const getDeviceIcon = (category) => {
                       className="rm2-btn rm2-btn-secondary"
                     >
                       <RefreshCw size={18} aria-hidden="true" />
-                      Refresh
+                      {translate("refresh")}
                     </button>
                   </div>
                 </div>
@@ -992,7 +964,7 @@ const getDeviceIcon = (category) => {
                     <span className="rm2-empty-icon" aria-hidden="true">
                       <RefreshCw size={19} />
                     </span>
-                    <p>Loading repair history...</p>
+                    <p>{translate("loadingHistory")}</p>
                   </div>
                 )}
 
@@ -1005,7 +977,7 @@ const getDeviceIcon = (category) => {
                         onClick={fetchHistory}
                         className="rm2-btn rm2-btn-secondary"
                       >
-                        Try again
+                        {translate("tryAgain")}
                       </button>
                     </div>
                   </div>
@@ -1017,11 +989,10 @@ const getDeviceIcon = (category) => {
                       <History size={20} />
                     </span>
 
-                    <h3>No repair history yet</h3>
+                    <h3>{translate("noHistoryTitle")}</h3>
 
                     <p>
-                      Your AI diagnoses will appear here after you report a
-                      device problem.
+{translate("noHistoryDesc")}
                     </p>
 
                     <button
@@ -1029,7 +1000,7 @@ const getDeviceIcon = (category) => {
                       className="rm2-btn rm2-btn-primary"
                     >
                       <Plus size={17} aria-hidden="true" />
-                      Report an Issue
+                      {translate("reportIssueButton")}
                     </button>
                   </div>
                 )}
@@ -1037,8 +1008,12 @@ const getDeviceIcon = (category) => {
                 {!loading && !error && repairs.length > 0 && (
                   <>
                     <p className="rm2-count-line">
-                      {repairs.length} saved{" "}
-                      {repairs.length === 1 ? "diagnosis" : "diagnoses"}
+                      {translate(
+                        repairs.length === 1
+                          ? "savedDiagnosisOne"
+                          : "savedDiagnosisOther",
+                        { count: formatNumber(language, repairs.length) }
+                      )}
                     </p>
 
                     <div className="rm2-repair-list">
@@ -1054,7 +1029,7 @@ const getDeviceIcon = (category) => {
         {/* Report Issue */}
         {page === "report" && (
           <div className="rm2-page rm2-stagger" key={page}>
-            <ReportIssue language={language} onBack={openDashboard} />
+            <ReportIssue onBack={openDashboard} />
           </div>
         )}
 
@@ -1063,7 +1038,7 @@ const getDeviceIcon = (category) => {
           <div className="rm2-page rm2-stagger" key={page}>
             <button onClick={openDashboard} className="rm2-back">
               <ArrowLeft size={18} aria-hidden="true" />
-              Back to Dashboard
+              {translate("backToDashboard")}
             </button>
 
             <div className="rm2-page-head">
@@ -1071,7 +1046,7 @@ const getDeviceIcon = (category) => {
                 <p className="rm2-eyebrow">{translate("deviceCareHub")}</p>
                 <h2>{translate("myDevices")}</h2>
                 <p className="rm2-sub">
-                  Register and manage all your electronic devices.
+                  {translate("devicesSubtitle")}
                 </p>
               </div>
 
@@ -1089,7 +1064,7 @@ const getDeviceIcon = (category) => {
                   ) : (
                     <Plus size={18} aria-hidden="true" />
                   )}
-                  {showAddDevice ? "Cancel" : "Add Device"}
+                  {showAddDevice ? translate("cancel") : translate("addDevice")}
                 </button>
               </div>
             </div>
@@ -1134,7 +1109,7 @@ const getDeviceIcon = (category) => {
                     >
                       {Object.keys(deviceCategories).map((category) => (
                         <option key={category} value={category}>
-                          {category}
+                          {categoryLabel(language, category)}
                         </option>
                       ))}
                     </select>
@@ -1142,7 +1117,7 @@ const getDeviceIcon = (category) => {
 
                   <div className="rm2-field">
                     <label htmlFor="device-brand" className="rm2-label">
-                      Brand
+                      {translate("brand")}
                     </label>
 
                     <select
@@ -1159,7 +1134,7 @@ const getDeviceIcon = (category) => {
                       {(deviceCategories[deviceForm.category] || []).map(
                         (brand) => (
                           <option key={brand} value={brand}>
-                            {brand}
+                            {modelLabel(language, brand)}
                           </option>
                         )
                       )}
@@ -1181,7 +1156,7 @@ const getDeviceIcon = (category) => {
                           model: event.target.value,
                         }))
                       }
-                      placeholder="e.g. iPhone 15, MacBook Air M4"
+                      placeholder={translate("modelPlaceholder")}
                       maxLength={150}
                       required
                       className="rm2-input"
@@ -1203,7 +1178,7 @@ const getDeviceIcon = (category) => {
                           nickname: event.target.value,
                         }))
                       }
-                      placeholder="e.g. My personal laptop"
+                      placeholder={translate("nicknamePlaceholder")}
                       maxLength={100}
                       className="rm2-input"
                     />
@@ -1216,7 +1191,7 @@ const getDeviceIcon = (category) => {
                   className="rm2-btn rm2-btn-primary"
                 >
                   <Plus size={18} aria-hidden="true" />
-                  {savingDevice ? "Saving Device..." : "Register Device"}
+                  {savingDevice ? translate("savingDevice") : translate("registerDevice")}
                 </button>
               </form>
             )}
@@ -1238,8 +1213,7 @@ const getDeviceIcon = (category) => {
                 <h3>{translate("noDevicesTitle")}</h3>
 
                 <p>
-                  Add your smartphone, laptop, tablet, or another electronic
-                  device to start building your personal device collection.
+{translate("noDevicesDescription")}
                 </p>
 
                 <button
@@ -1254,8 +1228,12 @@ const getDeviceIcon = (category) => {
               <>
                 <div className="rm2-count-line">
                   <span>
-                    {devices.length} registered{" "}
-                    {devices.length === 1 ? "device" : "devices"}
+                    {translate(
+                      devices.length === 1
+                        ? "registeredCountOne"
+                        : "registeredCountOther",
+                      { count: formatNumber(language, devices.length) }
+                    )}
                   </span>
 
                   <button
@@ -1263,7 +1241,7 @@ const getDeviceIcon = (category) => {
                     className="rm2-btn rm2-btn-ghost"
                   >
                     <RefreshCw size={16} aria-hidden="true" />
-                    Refresh
+                    {translate("refresh")}
                   </button>
                 </div>
 
@@ -1283,8 +1261,8 @@ const getDeviceIcon = (category) => {
 
                           <button
                             onClick={() => handleDeleteDevice(device.id)}
-                            title="Remove device"
-                            aria-label={`Remove ${device.model}`}
+                            title={translate("removeDevice")}
+                            aria-label={translate("removeDeviceAria", { model: device.model })}
                             className="rm2-icon-btn"
                           >
                             <Trash2 size={17} aria-hidden="true" />
@@ -1292,7 +1270,7 @@ const getDeviceIcon = (category) => {
                         </div>
 
                         <span className="rm2-device-cat">
-                          {device.category}
+                          {categoryLabel(language, device.category)}
                         </span>
 
                         <h3 className="rm2-device-name">
@@ -1304,7 +1282,7 @@ const getDeviceIcon = (category) => {
                         </p>
 
                         <p className="rm2-device-meta">
-                          Registered {formatDate(device.created_at)}
+                          {translate("registeredDate", { date: formatDate(device.created_at) })}
                         </p>
 
                         <button
@@ -1312,7 +1290,7 @@ const getDeviceIcon = (category) => {
                           className="rm2-btn rm2-btn-secondary rm2-btn-block"
                         >
                           <Wrench size={17} aria-hidden="true" />
-                          Report an Issue
+                          {translate("reportIssueButton")}
                         </button>
                       </article>
                     );
@@ -1326,11 +1304,7 @@ const getDeviceIcon = (category) => {
         {/* Machine Health Monitoring */}
         {page === "health" && (
           <div className="rm2-page rm2-stagger" key={page}>
-            <MachineHealth
-              devices={devices}
-              onBack={openDashboard}
-              language={language}
-            />
+            <MachineHealth devices={devices} onBack={openDashboard} />
           </div>
         )}
 
@@ -1339,7 +1313,7 @@ const getDeviceIcon = (category) => {
           <div className="rm2-page rm2-stagger" key={page}>
             <button onClick={openDashboard} className="rm2-back">
               <ArrowLeft size={18} aria-hidden="true" />
-              Back to Dashboard
+              {translate("backToDashboard")}
             </button>
 
             <StoresNearMe apiUrl={API_URL} />
@@ -1350,12 +1324,10 @@ const getDeviceIcon = (category) => {
           <div className="rm2-page" key={page}>
             <button onClick={openDashboard} className="rm2-back">
               <ArrowLeft size={18} aria-hidden="true" />
-              Back to Dashboard
+              {translate("backToDashboard")}
             </button>
             <Settings
               user={user}
-              language={language}
-              onChangeLanguage={changeLanguage}
               onAccountDeleted={() => {
                 resetUserData();
                 setUser(null);
@@ -1388,7 +1360,7 @@ const getDeviceIcon = (category) => {
           aria-expanded={showMobileMore}
         >
           <MoreHorizontal size={20} aria-hidden="true" />
-          <span>More</span>
+          <span>{translate("more")}</span>
         </button>
       </nav>
 
@@ -1402,7 +1374,7 @@ const getDeviceIcon = (category) => {
             className="rm2-more-btn"
           >
             <Store size={18} aria-hidden="true" />
-            Stores Near Me
+            {translate("storesNearMe")}
           </button>
 
           <div className="rm2-lang">
@@ -1432,15 +1404,15 @@ const getDeviceIcon = (category) => {
             className="rm2-more-btn"
           >
             <SettingsIcon size={18} aria-hidden="true" />
-            Settings
+            {translate("settings")}
           </button>
 
           <div className="rm2-login-legal">
-            <a href="/privacy">Privacy</a>
+            <a href="/privacy">{translate("privacyShort")}</a>
             <span aria-hidden="true">·</span>
-            <a href="/terms">Terms</a>
+            <a href="/terms">{translate("termsShort")}</a>
             <span aria-hidden="true">·</span>
-            <a href="/delete-account">Delete account</a>
+            <a href="/delete-account">{translate("deleteAccount")}</a>
           </div>
 
           <button
