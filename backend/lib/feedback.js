@@ -137,6 +137,54 @@ function escapeLike(value) {
   return String(value).replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+// Build the admin feedback list/count queries.
+//
+// LIMIT/OFFSET are inlined as validated integers, never bound as
+// placeholders: mysql2 execute() sends JS numbers in prepared
+// statements as DOUBLE, and MySQL rejects that with
+// "Incorrect arguments to LIMIT" (live bug, 2026-12-26). The values
+// come from parseFeedbackQuery, which clamps them to safe integers,
+// so inlining cannot inject SQL. Filter/search values stay bound.
+function buildAdminFeedbackQueries(query) {
+  const limit = Math.max(1, Math.min(50, Math.floor(Number(query.limit) || 20)));
+  const offset = Math.max(0, Math.floor(Number(query.offset) || 0));
+  const clauses = [];
+  const params = [];
+  if (query.status && FEEDBACK_STATUSES.includes(query.status)) {
+    clauses.push("f.status = ?");
+    params.push(query.status);
+  }
+  if (query.category && FEEDBACK_CATEGORIES.includes(query.category)) {
+    clauses.push("f.category = ?");
+    params.push(query.category);
+  }
+  if (query.search) {
+    const like = `%${escapeLike(query.search)}%`;
+    clauses.push(
+      "(f.message LIKE ? ESCAPE '\\\\' OR u.name LIKE ? ESCAPE '\\\\' OR u.email LIKE ? ESCAPE '\\\\')"
+    );
+    params.push(like, like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  return {
+    countSql: `SELECT COUNT(*) AS total
+       FROM feedback f JOIN users u ON u.id = f.user_id ${where}`,
+    countParams: params,
+    listSql: `SELECT f.id, f.category, f.rating, f.message, f.contact_ok,
+              f.language, f.platform, f.app_version, f.status,
+              f.created_at, f.updated_at,
+              u.name AS user_name, u.email AS user_email
+       FROM feedback f
+       JOIN users u ON u.id = f.user_id
+       ${where}
+       ORDER BY f.created_at DESC, f.id DESC
+       LIMIT ${limit} OFFSET ${offset}`,
+    listParams: params,
+    limit,
+    offset,
+  };
+}
+
 module.exports = {
   FEEDBACK_CATEGORIES,
   FEEDBACK_STATUSES,
@@ -151,4 +199,5 @@ module.exports = {
   parseAdminEmails,
   isAdminEmail,
   escapeLike,
+  buildAdminFeedbackQueries,
 };
