@@ -133,7 +133,7 @@ test("his exact inputs build a valid prompt in en/hi/kn", () => {
     });
     assert.match(prompt, /MacBook Air/);
     assert.match(prompt, /over heating/);
-    assert.match(prompt, /120–150 words/);
+    assert.match(prompt, /230–280 words/);
   }
   assert.match(
     buildDiagnosisPrompt({

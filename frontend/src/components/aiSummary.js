@@ -1,6 +1,6 @@
 // Summary extraction for AI output (see AiResult.jsx).
 
-const WORD_BUDGET = 150;
+const WORD_BUDGET = 300;
 
 function wordCount(text) {
   return String(text || "").trim().split(/\s+/).filter(Boolean).length;
@@ -35,7 +35,7 @@ function splitBlocks(markdown) {
 const IMPORTANT_RE =
   /(safety|technician|professional|emergency|severity|cost|₹|सुरक्षा|तकनीशियन|पेशेवर|आपातकाल|गंभीरता|लागत|ಸುರಕ್ಷತೆ|ತಂತ್ರಜ್ಞ|ವೃತ್ತಿಪರ|ತುರ್ತು|ತೀವ್ರತೆ|ವೆಚ್ಚ)/i;
 
-function truncateList(block, maxItems = 4) {
+function truncateList(block, maxItems = 6) {
   const lines = block.split("\n");
   const items = lines.filter((l) => /^\s*([-*+]|\d+[.)])\s/.test(l));
   if (items.length <= maxItems) return block;

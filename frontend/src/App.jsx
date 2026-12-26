@@ -36,11 +36,13 @@ import {
   ArrowRight,
   MoreHorizontal,
   Settings as SettingsIcon,
+  Inbox,
   WifiOff,
 } from "lucide-react";
 
 import ReportIssue from "./components/ReportIssue";
 import Settings from "./components/Settings";
+import AdminFeedback from "./components/AdminFeedback";
 import { AiDisclosure, AiReportButton } from "./components/AiSafety";
 import {
   DeleteAccountPage,
@@ -64,7 +66,12 @@ const API_URL = `${API_BASE}/api`;
 
 function App() {
   // My Devices state
-const [page, setPage] = useState("dashboard");
+const [page, setPage] = useState(() =>
+  typeof window !== "undefined" && window.location.pathname.replace(/\/+$/, "") === "/admin"
+    ? "admin"
+    : "dashboard"
+);
+const [isAdmin, setIsAdmin] = useState(false);
 const [showMobileMore, setShowMobileMore] = useState(false);
 const [isOnline, setIsOnline] = useState(
   () => typeof navigator === "undefined" || navigator.onLine !== false
@@ -300,6 +307,24 @@ setError(localiseCaughtError(language, err, "errHistoryLoad"));
     if (user) fetchHistory();
   }, [user, fetchHistory]);
 
+  // Admin nav visibility only; the backend re-checks ADMIN_EMAILS on
+  // every admin endpoint, so this flag grants nothing by itself.
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    authFetch(`${API_URL}/admin/me`)
+      .then((response) => (response.ok ? response.json() : { isAdmin: false }))
+      .then((data) => {
+        if (!cancelled) setIsAdmin(Boolean(data.isAdmin));
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   // Forget the previous user's data when signing out or switching accounts.
   const resetUserData = useCallback(() => {
     setRepairs([]);
@@ -310,6 +335,7 @@ setError(localiseCaughtError(language, err, "errHistoryLoad"));
     setError("");
     setDevicesError("");
     setDeviceMessage("");
+    setIsAdmin(false);
   }, []);
 
   const handleLogout = () => {
@@ -545,6 +571,19 @@ throw new Error(translate("errGeneric"));
       Icon: Store,
       onClick: () => setPage("stores"),
     },
+    ...(isAdmin
+      ? [
+          {
+            id: "admin",
+            label: translate("admin"),
+            Icon: Inbox,
+            onClick: () => {
+              window.history.pushState(null, "", "/admin");
+              setPage("admin");
+            },
+          },
+        ]
+      : []),
     {
       id: "settings",
       label: translate("settings"),
@@ -1335,6 +1374,16 @@ throw new Error(translate("errGeneric"));
             />
           </div>
         )}
+
+        {page === "admin" && (
+          <div className="rm2-page" key={page}>
+            <button onClick={openDashboard} className="rm2-back">
+              <ArrowLeft size={18} aria-hidden="true" />
+              {translate("backToDashboard")}
+            </button>
+            <AdminFeedback />
+          </div>
+        )}
         </main>
       </div>
 
@@ -1355,7 +1404,7 @@ throw new Error(translate("errGeneric"));
         <button
           onClick={() => setShowMobileMore(!showMobileMore)}
           className={`rm2-bottom-btn${
-            showMobileMore || page === "stores" || page === "settings" ? " is-active" : ""
+            showMobileMore || page === "stores" || page === "settings" || page === "admin" ? " is-active" : ""
           }`}
           aria-expanded={showMobileMore}
         >
@@ -1395,6 +1444,20 @@ throw new Error(translate("errGeneric"));
               <option value="kn">ಕನ್ನಡ</option>
             </select>
           </div>
+
+          {isAdmin && (
+            <button
+              onClick={() => {
+                window.history.pushState(null, "", "/admin");
+                setPage("admin");
+                setShowMobileMore(false);
+              }}
+              className="rm2-more-btn"
+            >
+              <Inbox size={18} aria-hidden="true" />
+              {translate("admin")}
+            </button>
+          )}
 
           <button
             onClick={() => {

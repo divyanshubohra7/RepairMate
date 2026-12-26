@@ -147,3 +147,19 @@ data only, no personal info.
    (tester-plan.md).
 5. Apply for production access with honest answers based on the recorded
    testing; then staged production rollout.
+
+
+## Feedback inbox / admin access
+
+Settings contains an in-app feedback form (category, 1–5 stars, message,
+contact preference). Submissions are stored in the backend `feedback`
+table and reviewed at `/admin` in the app.
+
+Admin access is fail-closed and server-checked: set `ADMIN_EMAILS` in the
+**backend** Vercel project's environment variables to a comma-separated
+list of the RepairMate account emails that may view feedback (for example
+Divyanshu's and Arjav's account emails — enter the real values in Vercel,
+never in Git or chat), then redeploy the backend. Without `ADMIN_EMAILS`,
+nobody is an admin and `/admin` shows access denied to everyone. The
+frontend only uses `GET /api/admin/me` to show/hide the Admin nav item;
+every admin endpoint re-checks the allowlist on the server.

@@ -3,7 +3,7 @@
 // Pure prompt builders for RepairMate's AI endpoints.
 //
 // Design goals:
-// - Short, structured summaries instead of long multi-section reports.
+// - Detailed but scannable structured reports instead of walls of text.
 //   The word budget in each prompt is the primary length control;
 //   max_tokens is only a backstop with headroom for Indic scripts
 //   (Devanagari/Kannada use noticeably more tokens per word than
@@ -40,10 +40,10 @@ function languageInstruction(language) {
 
 // Hard word budgets stated in the prompts (primary length control).
 const WORD_BUDGETS = Object.freeze({
-  diagnosis: Object.freeze({ min: 120, max: 150 }),
-  parts: Object.freeze({ min: 90, max: 110 }),
-  health: Object.freeze({ min: 90, max: 110 }),
-  comparison: Object.freeze({ min: 90, max: 110 }),
+  diagnosis: Object.freeze({ min: 230, max: 280 }),
+  parts: Object.freeze({ min: 150, max: 180 }),
+  health: Object.freeze({ min: 150, max: 180 }),
+  comparison: Object.freeze({ min: 150, max: 180 }),
 });
 
 // max_completion_tokens backstops. These must cover BOTH the visible
@@ -130,11 +130,13 @@ ${mediaNote}
 ${languageInstruction(language)}
 
 Reply in exactly this format (translate the headings into the answer language), each heading on its own line:
-**Likely cause:** 1-2 lines naming the most likely cause, without claiming certainty.
-**Severity & cost:** one line: Low, Medium, or High severity, then one rough ₹ range for the likely repair (parts/labour if known), labelled rough; if no reasonable estimate is possible, say so in this line.
-**Try this:** at most 4 short numbered safe steps, one per line.
-**Safety:** one line.
-**Call a technician if:** one line.
+**Likely cause:** 2-3 lines naming the most likely cause and briefly why it produces these symptoms, without claiming certainty.
+**Severity & cost:** one line: Low, Medium, High, or Critical severity, then one rough ₹ range for the likely repair (parts/labour if known), labelled rough; if no reasonable estimate is possible, say so in this line.
+**Difficulty & time:** one line: Easy, Moderate, or Hard for a careful beginner, plus a realistic time range for the safe steps below.
+**Tools you may need:** one short line listing only simple tools/materials for the steps below, or say none.
+**Try this:** 5-6 numbered safe steps, one per line, each 1-2 short lines, ordered from simplest check to next check; include what result to expect or what to observe after key steps.
+**Safety:** 1-2 lines with the specific precautions for this device/problem.
+**Call a technician if:** 1-2 lines naming the warning signs that mean stop and get professional help.
 
 ${EMERGENCY_RULE}
 ${budgetLine("diagnosis")}`;
@@ -159,11 +161,12 @@ ${mediaNote}
 ${languageInstruction(language)}
 
 Reply in exactly this format (translate the headings into the answer language), each heading on its own line:
-**Likely part:** the component's likely name and what is visibly supported; if the image is unclear, say identification is uncertain. Never invent an exact part number or guarantee compatibility.
-**Purpose:** one line on what the part normally does.
+**Likely part:** 2-3 lines with the component's likely name, identifying features, and what is visibly supported; if the image is unclear, say identification is uncertain. Never invent an exact part number or guarantee compatibility.
+**Purpose:** 1-2 lines on what the part normally does and symptoms when it fails.
 **To confirm compatibility:** the model/part information needed before buying.
+**Compatibility checklist:** 3 short numbered checks to complete before ordering (exact model/variant, connector or size, and any rating/spec that must match), without inventing values.
 **Rough cost:** one rough ₹ range if reasonably possible, labelled rough; otherwise say an estimate is not possible yet.
-**Safety:** one line, including whether a technician should fit it.
+**Safety:** 1-2 lines, including whether a technician should fit it.
 
 ${EMERGENCY_RULE}
 ${budgetLine("parts")}`;
@@ -186,10 +189,11 @@ ${clean(problem, 5000) || "No additional observations provided."}
 ${languageInstruction(language)}
 
 Reply in exactly this format (translate the headings into the answer language), each heading on its own line:
-**Visible condition:** what can actually be seen.
-**Concerns:** visible wear, cracks, corrosion, damage, or leakage, or say none is visible.
-**Do now:** at most 3 short numbered safe actions, one per line.
-**Next checkpoint:** what to check then.
+**Visible condition:** 2-3 lines on what can actually be seen.
+**Concerns:** visible wear, cracks, corrosion, damage, or leakage and why each matters, or say none is visible.
+**Do now:** at most 4 short numbered safe actions, one per line.
+**What to watch next:** 2-3 specific visible changes or symptoms to monitor before the next checkpoint, and which change means seek service sooner.
+**Next checkpoint:** what to photograph/check then so it can be compared fairly.
 **Limitation:** one line on what cannot be determined from these images.
 
 Do not invent previous observations or claim a change without an earlier record. Do not claim to analyse audio or internal components from external images.
@@ -211,10 +215,11 @@ ${reports}
 ${languageInstruction(language)}
 
 Reply in exactly this format (translate the headings into the answer language), each heading on its own line:
-**Changes:** what appears different between the reports.
+**Changes:** 2-3 lines on what appears different between the reports, tied to checkpoint days.
 **Concerns:** any deterioration the reports support, or say none is supported.
 **Stable / unknown:** what appears unchanged or cannot be assessed from the reports.
-**Next steps:** at most 3 short numbered safe steps, one per line.
+**What to watch next:** 2-3 specific changes or symptoms to monitor, and which change means seek service sooner.
+**Next steps:** at most 4 short numbered safe steps, one per line.
 
 Do not claim a physical change unless the reports support it. State when evidence is insufficient. Do not infer internal mechanical condition or audio changes.
 ${budgetLine("comparison")}`;

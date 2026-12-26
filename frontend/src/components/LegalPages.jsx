@@ -85,6 +85,10 @@ export function PrivacyPolicyPage() {
           {t("legalCollectLocation")}
         </li>
         <li>
+          <strong>{t("legalCollectFeedbackTitle")}</strong>{" "}
+          {t("legalCollectFeedback")}
+        </li>
+        <li>
           <strong>{t("legalCollectTechnicalTitle")}</strong>{" "}
           {t("legalCollectTechnical")}
         </li>
@@ -96,6 +100,7 @@ export function PrivacyPolicyPage() {
         <li>{t("legalUse2")}</li>
         <li>{t("legalUse3")}</li>
         <li>{t("legalUse4")}</li>
+        <li>{t("legalUseFeedback")}</li>
         <li>{t("legalUse5")}</li>
       </ul>
       <p>{t("legalNoSell")}</p>
