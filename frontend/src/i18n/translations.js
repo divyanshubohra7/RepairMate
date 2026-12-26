@@ -1,4 +1,7 @@
-export const translations = {
+import { extraTranslations } from "./translations-extra.js";
+import { legalTranslations } from "./translations-legal.js";
+
+const baseTranslations = {
   en: {
     appName: "RepairMate",
     tagline: "Smart device repair assistant",
@@ -390,10 +393,126 @@ signInFailed: "ಸೈನ್ ಇನ್ ವಿಫಲವಾಗಿದೆ. ಮತ್�
   },
 };
 
-export function t(language, key) {
-  return (
-    translations[language]?.[key] ??
-    translations.en[key] ??
-    key
+export const translations = {
+  en: { ...baseTranslations.en, ...extraTranslations.en, ...legalTranslations.en },
+  hi: { ...baseTranslations.hi, ...extraTranslations.hi, ...legalTranslations.hi },
+  kn: { ...baseTranslations.kn, ...extraTranslations.kn, ...legalTranslations.kn },
+};
+
+export const SUPPORTED_LANGUAGES = ["en", "hi", "kn"];
+export const LANGUAGE_KEY = "repairmate-language";
+export const LANGUAGE_EVENT = "repairmate-language-changed";
+
+export function normaliseLanguage(language) {
+  return SUPPORTED_LANGUAGES.includes(language) ? language : "en";
+}
+
+export function getSavedLanguage() {
+  try {
+    return normaliseLanguage(localStorage.getItem(LANGUAGE_KEY));
+  } catch {
+    return "en";
+  }
+}
+
+export function setSavedLanguage(language) {
+  const next = normaliseLanguage(language);
+  try {
+    localStorage.setItem(LANGUAGE_KEY, next);
+  } catch {
+    // Storage may be unavailable; the event still updates mounted UI.
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(LANGUAGE_EVENT));
+  }
+  return next;
+}
+
+export function localeFor(language) {
+  return language === "hi" ? "hi-IN" : language === "kn" ? "kn-IN" : "en-IN";
+}
+
+export function formatDate(language, value, options) {
+  if (!value) return t(language, "dateUnavailable");
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return t(language, "dateUnavailable");
+  return date.toLocaleString(
+    localeFor(language),
+    options || { dateStyle: "medium", timeStyle: "short" }
   );
+}
+
+export function formatNumber(language, value, options) {
+  return Number(value).toLocaleString(localeFor(language), options);
+}
+
+export function t(language, key, vars) {
+  const template =
+    translations[normaliseLanguage(language)]?.[key] ??
+    translations.en[key] ??
+    key;
+  if (!vars) return template;
+  return String(template).replace(/\{(\w+)\}/g, (match, name) =>
+    vars[name] === undefined ? match : String(vars[name])
+  );
+}
+
+// Display labels for values stored/sent in English (categories, model types,
+// statuses). Brand/model proper nouns stay as-is.
+const CATEGORY_KEYS = {
+  Smartphone: "phone",
+  Laptop: "laptop",
+  Tablet: "tablet",
+  Smartwatch: "watch",
+  "Headphones & Earbuds": "headphones",
+  "Gaming Console": "gamingConsole",
+  "Desktop PC": "catDesktop",
+  "Washing Machine": "catWashingMachine",
+  Refrigerator: "catRefrigerator",
+  "Air Conditioner": "catAirConditioner",
+  "Ceiling Fan": "catCeilingFan",
+  "Water Pump": "catWaterPump",
+  "Microwave Oven": "catMicrowave",
+  "Air Cooler": "catAirCooler",
+  Other: "other",
+  Custom: "catCustom",
+};
+
+const MODEL_TYPE_KEYS = {
+  "Front Load": "frontLoad",
+  "Top Load": "topLoad",
+  "Single Door": "singleDoor",
+  "Double Door": "doubleDoor",
+  "Side-by-Side": "sideBySide",
+  "Split AC": "splitAc",
+  "Window AC": "windowAc",
+  "Standard Fan": "standardFan",
+  "BLDC Fan": "bldcFan",
+  "Domestic Pump": "domesticPump",
+  Solo: "solo",
+  Grill: "grill",
+  Convection: "convection",
+  "Custom-built PC": "customBuiltPc",
+  Other: "other",
+};
+
+export function categoryLabel(language, category) {
+  const key = CATEGORY_KEYS[category];
+  return key ? t(language, key) : category;
+}
+
+export function modelLabel(language, model) {
+  const key = MODEL_TYPE_KEYS[model];
+  return key ? t(language, key) : model;
+}
+
+export function statusLabel(language, status) {
+  switch (String(status || "").toLowerCase()) {
+    case "completed":
+      return t(language, "completed");
+    case "in progress":
+      return t(language, "inProgress");
+    default:
+      return t(language, "diagnosed");
+  }
 }

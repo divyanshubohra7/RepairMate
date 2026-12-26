@@ -7,6 +7,9 @@ import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import { LoaderCircle, LocateFixed, MapPin, Phone, Store } from "lucide-react";
 import { Geolocation } from "@capacitor/geolocation";
 import { authFetch } from "../api";
+import { useLanguage } from "../i18n/useLanguage";
+import { formatNumber } from "../i18n/translations";
+import { localiseApiError } from "../i18n/errors";
 
 L.Marker.prototype.options.icon = L.icon({
   iconUrl: markerIcon,
@@ -38,6 +41,7 @@ function Recenter({ position, stores }) {
 const roundCoord = (value) => Math.round(Number(value) * 100) / 100;
 
 export default function StoresNearMe({ apiUrl }) {
+  const { language, t } = useLanguage();
   const [position, setPosition] = useState(BENGALURU);
   const [stores, setStores] = useState([]);
   const [notice, setNotice] = useState("");
@@ -59,20 +63,18 @@ export default function StoresNearMe({ apiUrl }) {
         });
         const data = await res.json().catch(() => []);
         if (!res.ok) {
-          throw new Error(data.error || `HTTP ${res.status}`);
+          throw new Error(localiseApiError(language, data, "errStoresLoad"));
         }
         setStores(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Stores load failed:", err.message);
-        setNotice(
-          err.message || "Could not load stores. Please try again."
-        );
+setNotice(err.message || t("errStoresLoad"));
         setStores([]);
       } finally {
         setLoading(false);
       }
     },
-    [apiUrl]
+    [apiUrl, language, t]
   );
 
   // Default view never requests location. The user opts in below.
@@ -109,9 +111,7 @@ export default function StoresNearMe({ apiUrl }) {
     } catch {
       setUsingLocation(false);
       setPosition(BENGALURU);
-      setNotice(
-        "Location unavailable or denied, showing Bengaluru instead. You can still browse stores and open Google Maps."
-      );
+setNotice(t("locationDeniedNotice"));
       await load(...BENGALURU);
     } finally {
       setLocating(false);
@@ -122,7 +122,7 @@ export default function StoresNearMe({ apiUrl }) {
     return (
       <div className="rm2-loading" role="status">
         <LoaderCircle size={20} className="rm2-spin" />
-        <p>Finding stores near you...</p>
+        <p>{t("findingStores")}</p>
       </div>
     );
   }
@@ -138,25 +138,22 @@ export default function StoresNearMe({ apiUrl }) {
 
       <div className="rm2-stores-head">
         <div>
-          <p className="rm2-eyebrow">Repair shops</p>
-          <h3>Stores Near Me</h3>
+          <p className="rm2-eyebrow">{t("repairShops")}</p>
+          <h3>{t("storesNearMe")}</h3>
         </div>
         {stores.length > 0 && (
           <span className="rm2-chip rm2-chip-green green">
             <Store size={13} />
-            {stores.length} found
+            {t("storesFound", { count: formatNumber(language, stores.length) })}
           </span>
         )}
       </div>
 
       <section className="rm2-panel rm2-location-card">
         <div>
-          <h4 className="rm2-panel-title">Find stores near you</h4>
+          <h4 className="rm2-panel-title">{t("findStoresNearYou")}</h4>
           <p className="rm2-panel-sub">
-            RepairMate uses only your approximate location, rounded before
-            it is sent to our server, to sort nearby repair stores. It is
-            not stored in your account and never collected in the
-            background. See our <a href="/privacy">Privacy Policy</a>.
+{t("locationExplanation")} <a href="/privacy">{t("privacyPolicy")}</a>.
           </p>
         </div>
         <button
@@ -171,10 +168,10 @@ export default function StoresNearMe({ apiUrl }) {
             <LocateFixed size={16} aria-hidden="true" />
           )}
           {locating
-            ? "Finding approximate location..."
+            ? t("findingLocation")
             : usingLocation
-              ? "Update approximate location"
-              : "Use my approximate location"}
+              ? t("updateLocation")
+              : t("useApproximateLocation")}
         </button>
       </section>
 
@@ -182,20 +179,20 @@ export default function StoresNearMe({ apiUrl }) {
         <div className="rm2-map-shell">
           <MapContainer center={position} zoom={13} scrollWheelZoom={false} className="rm2-map">
             <TileLayer
-              attribution="&copy; OpenStreetMap contributors"
+              attribution={t("osmAttribution")}
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <Recenter position={position} stores={stores} />
             <Marker position={position}>
               <Popup>
-                <strong>{usingLocation ? "Your approximate area" : "Bengaluru"}</strong>
-                <p>Search for repair shops around this area.</p>
+                <strong>{usingLocation ? t("yourApproximateArea") : t("bengaluru")}</strong>
+                <p>{t("searchShopsAround")}</p>
                 <a
                   href="https://www.google.com/maps/search/repair+shops+near+me"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open in Google Maps
+                  {t("openGoogleMaps")}
                 </a>
               </Popup>
             </Marker>
@@ -205,7 +202,7 @@ export default function StoresNearMe({ apiUrl }) {
                   <strong>{s.name}</strong>
                   <p>{s.address}</p>
                   <p>{s.phone}</p>
-                  <p>{Number(s.distance_km).toFixed(1)} km away</p>
+                  <p>{t("kmAway", { distance: formatNumber(language, Number(s.distance_km), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</p>
                 </Popup>
               </Marker>
             ))}
@@ -229,7 +226,7 @@ export default function StoresNearMe({ apiUrl }) {
                   <Phone size={14} /> <span>{s.phone}</span>
                 </p>
                 <span className="rm2-chip rm2-chip-green green">
-                  {Number(s.distance_km).toFixed(1)} km away
+                  {t("kmAway", { distance: formatNumber(language, Number(s.distance_km), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
                 </span>
               </article>
             ))}
@@ -239,10 +236,9 @@ export default function StoresNearMe({ apiUrl }) {
             <span className="rm2-empty-icon">
               <Store size={22} />
             </span>
-            <h4>No stores nearby yet</h4>
+            <h4>{t("noStoresTitle")}</h4>
             <p className="rm2-sub">
-              No registered stores near you yet. Try again later, or search
-              Google Maps for repair shops in your area.
+{t("noStoresDesc")}
             </p>
             <a
               href="https://www.google.com/maps/search/repair+shops+near+me"
@@ -251,7 +247,7 @@ export default function StoresNearMe({ apiUrl }) {
               className="rm2-btn rm2-btn-secondary"
             >
               <MapPin size={16} />
-              Open in Google Maps
+              {t("openGoogleMaps")}
             </a>
           </div>
         )}

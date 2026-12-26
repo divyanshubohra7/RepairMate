@@ -21,6 +21,16 @@ const {
   validateAiReport,
   validateAccountDeletion,
 } = require("./lib/playReadiness");
+const {
+  SYSTEM_PROMPT,
+  TOKEN_BUDGETS,
+  normaliseLanguage,
+  buildDiagnosisPrompt,
+  buildPartsPrompt,
+  buildHealthPrompt,
+  buildComparisonPrompt,
+} = require("./lib/aiPrompts");
+const { apiError } = require("./lib/apiErrors");
 const HEALTH_UPLOAD_DIR = path.join(
   os.tmpdir(),
   "repairmate-health-uploads"
@@ -186,60 +196,11 @@ const upload = multer({
 
 // --------------------------------------------------
 // AI PROMPTS
+// System prompt, concise summary formats, word/token budgets and
+// language handling live in lib/aiPrompts.js (unit-tested there).
+// User-visible errors carry a stable `code` from lib/apiErrors.js
+// alongside the English `error` string, for frontend localisation.
 // --------------------------------------------------
-
-const SYSTEM_PROMPT = `
-You are RepairMate, an AI-powered device and appliance repair assistant serving users in India.
-
-Help users troubleshoot electronic devices and household appliances, including smartphones, laptops, headphones, smartwatches, washing machines, refrigerators, air conditioners, fans, gaming consoles, and other devices.
-
-Follow these rules:
-
-1. Explain likely causes without pretending to know the exact fault.
-2. Give safe, practical troubleshooting steps.
-3. Clearly explain when professional repair is necessary.
-4. Never recommend opening a device connected to electricity.
-5. Never instruct users to handle exposed wiring, capacitors, refrigerants, or other hazardous components.
-6. For gas leaks, burning smells, smoke, sparks, or electrical shocks, tell the user to stop using the device and seek qualified professional assistance.
-7. If an image is provided, describe only what is visibly supported.
-8. If identifying a spare part, explain its likely name, purpose, and what information is needed to confirm compatibility.
-9. Never invent exact part numbers, prices, or model compatibility.
-10. Use clear Markdown headings, numbered steps, and bullet lists.
-11. Always include an Estimated Repair Cost (India) section when providing a diagnosis.
-12. Express all estimated repair prices in Indian Rupees (₹), not dollars or other currencies.
-13. Provide a realistic approximate minimum-to-maximum price range for the likely repair, such as ₹500–₹1,500, when enough information is available.
-14. When multiple faults are plausible, give separate estimated ranges for the most likely repairs.
-15. Mention whether the estimate includes parts and labour when reasonably known.
-16. If the device model or fault is unknown, clearly label the price as a rough estimate and explain that the actual cost depends on the model, replacement parts, labour, and local repair-shop rates.
-17. Never present an AI-generated estimate as a verified quotation or guaranteed price. If you cannot reasonably estimate the cost, explain why and ask for more details.
-18. Include these sections in a normal diagnosis:
-    * Likely Causes
-    * Safe Troubleshooting Steps
-    * Estimated Repair Cost (India)
-    * When Professional Repair Is Needed
-19. For spare-parts identification, provide a price estimate only when reasonably possible. Explain that compatibility must be confirmed before purchasing.
-20. Finish with a short safety note when appropriate.
-21. Refuse or redirect requests for instructions that would help with weapons, bypassing safety systems, defeating locks/alarms, or other harmful or illegal activity; offer a safe, lawful alternative instead.
-22. For mains electricity, gas, refrigerants, pressurised systems, or swollen/damaged lithium batteries, do not give step-by-step internal repair instructions. Tell the user to stop, keep clear, and contact a qualified technician or emergency services if there is immediate danger.
-23. Never ask the user to share passwords, OTPs, payment details, or identity documents.
-24. If the user describes an emergency (fire, gas leak, electric shock, flooding near electrics), lead with the emergency action before any troubleshooting.
-    `;
-
-// --------------------------------------------------
-// HELPER: FORMAT DEVICE DETAILS
-// --------------------------------------------------
-
-function getDeviceDescription(body = {}) {
-  const category = String(body.category || body.device || "Unknown device");
-  const brand = String(body.brand || "Unknown brand");
-  const model = String(body.model || "Unknown model");
-
-  return `
-Device category: ${category}
-Brand: ${brand}
-Model: ${model}
-`;
-}
 
 // --------------------------------------------------
 // HELPER: SAVE REPAIR TO MYSQL
@@ -284,6 +245,7 @@ app.get("/api/health", async (req, res) => {
     res.status(500).json({
       status: "ERROR",
       message: "Backend is running, but MySQL is unavailable.",
+      code: "DATABASE_UNAVAILABLE",
     });
   }
 });
@@ -308,7 +270,7 @@ const authLimiter = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many attempts. Try again in a few minutes." },
+  message: apiError("TOO_MANY_ATTEMPTS"),
 });
 
 // Used so "unknown email" takes as long as "wrong password".
@@ -318,7 +280,7 @@ app.post("/api/auth/google", async (req, res) => {
   const { credential } = req.body || {};
 
   if (!credential || typeof credential !== "string") {
-    return res.status(400).json({ error: "Missing Google credential." });
+    return res.status(400).json(apiError("GOOGLE_CREDENTIAL_MISSING"));
   }
 
   let payload;
@@ -333,15 +295,11 @@ app.post("/api/auth/google", async (req, res) => {
   } catch (error) {
     console.error("Google token verification failed:", error.message);
 
-    return res.status(401).json({
-      error: "Google sign-in failed. Please try again.",
-    });
+    return res.status(401).json(apiError("GOOGLE_SIGN_IN_FAILED"));
   }
 
   if (!payload?.sub || !payload.email || !payload.email_verified) {
-    return res.status(401).json({
-      error: "Your Google account could not be verified.",
-    });
+    return res.status(401).json(apiError("GOOGLE_ACCOUNT_UNVERIFIED"));
   }
 
     try {
@@ -393,9 +351,7 @@ app.post("/api/auth/google", async (req, res) => {
   } catch (error) {
     console.error("Sign-in database error:", error.message);
 
-    res.status(500).json({
-      error: "Could not complete sign-in. Please try again.",
-    });
+    res.status(500).json(apiError("SIGN_IN_FAILED"));
   }
 });
 
@@ -403,7 +359,7 @@ function requireAuth(req, res, next) {
   const [scheme, token] = (req.headers.authorization || "").split(" ");
 
   if (scheme !== "Bearer" || !token) {
-    return res.status(401).json({ error: "Please sign in to continue." });
+    return res.status(401).json(apiError("SIGN_IN_REQUIRED"));
   }
 
   try {
@@ -414,9 +370,7 @@ function requireAuth(req, res, next) {
     req.userId = payload.uid;
     next();
   } catch (error) {
-    return res.status(401).json({
-      error: "Your session has expired. Please sign in again.",
-    });
+    return res.status(401).json(apiError("SESSION_EXPIRED"));
   }
 }
 
@@ -430,15 +384,11 @@ app.post("/api/auth/register", authLimiter, async (req, res) => {
     username.length > 30 ||
     !/^[a-zA-Z0-9_]+$/.test(username)
   ) {
-    return res.status(400).json({
-      error: "Username must be 3-30 characters and contain only letters, numbers, and underscores.",
-    });
+    return res.status(400).json(apiError("VALIDATION_USERNAME"));
   }
 
   if (!EMAIL_RE.test(email) || email.length > 254) {
-    return res.status(400).json({
-      error: "Enter a valid email address.",
-    });
+    return res.status(400).json(apiError("VALIDATION_EMAIL"));
   }
 
   if (
@@ -446,9 +396,7 @@ app.post("/api/auth/register", authLimiter, async (req, res) => {
     password.length < 8 ||
     Buffer.byteLength(password) > 72
   ) {
-    return res.status(400).json({
-      error: "Password must be 8 to 72 characters long.",
-    });
+    return res.status(400).json(apiError("VALIDATION_PASSWORD"));
   }
 
   try {
@@ -458,9 +406,7 @@ app.post("/api/auth/register", authLimiter, async (req, res) => {
     );
 
     if (existing.length > 0) {
-      return res.status(409).json({
-        error: "Email or username already exists.",
-      });
+      return res.status(409).json(apiError("EMAIL_OR_USERNAME_EXISTS"));
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -485,16 +431,12 @@ app.post("/api/auth/register", authLimiter, async (req, res) => {
 
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({
-        error: "Email or username already exists.",
-      });
+      return res.status(409).json(apiError("EMAIL_OR_USERNAME_EXISTS"));
     }
 
     console.error("Register failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not create account. Please try again.",
-    });
+    res.status(500).json(apiError("ACCOUNT_CREATE_FAILED"));
   }
 });
 
@@ -503,7 +445,7 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
   const password = req.body?.password;
 
   if (!email || typeof password !== "string" || !password) {
-    return res.status(400).json({ error: "Enter your email and password." });
+    return res.status(400).json(apiError("VALIDATION_EMAIL_PASSWORD_REQUIRED"));
   }
 
   try {
@@ -520,10 +462,7 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
     );
 
     if (!found || !found.password_hash || !passwordOk) {
-      return res.status(401).json({
-        error:
-          "Incorrect email or password. If you signed up with Google, use Continue with Google.",
-      });
+      return res.status(401).json(apiError("INVALID_CREDENTIALS"));
     }
 
     const { password_hash, ...user } = found;
@@ -531,7 +470,7 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
     res.json({ token: issueToken(user.id), user });
   } catch (error) {
     console.error("Login failed:", error.message);
-    res.status(500).json({ error: "Could not sign in. Please try again." });
+    res.status(500).json(apiError("LOGIN_FAILED"));
   }
 });
 
@@ -547,7 +486,7 @@ const aiReportLimiter = rateLimit({
   limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many reports. Try again in a few minutes." },
+  message: apiError("TOO_MANY_REPORTS"),
 });
 
 const accountDeletionLimiter = rateLimit({
@@ -555,7 +494,7 @@ const accountDeletionLimiter = rateLimit({
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many attempts. Try again in a few minutes." },
+  message: apiError("TOO_MANY_ATTEMPTS"),
 });
 
 let aiReportsTableReady = null;
@@ -583,9 +522,9 @@ function ensureAiReportsTable() {
 }
 
 app.post("/api/ai-reports", aiReportLimiter, async (req, res) => {
-  const { value, error } = validateAiReport(req.body || {});
+  const { value, error, code } = validateAiReport(req.body || {});
   if (error) {
-    return res.status(400).json({ error });
+    return res.status(400).json({ error, code });
   }
   try {
     await ensureAiReportsTable();
@@ -597,7 +536,7 @@ app.post("/api/ai-reports", aiReportLimiter, async (req, res) => {
     return res.status(201).json({ success: true, id: result.insertId });
   } catch (err) {
     console.error("AI report failed:", err.message);
-    return res.status(500).json({ error: "Could not send the report. Please try again." });
+    return res.status(500).json(apiError("AI_REPORT_FAILED"));
   }
 });
 
@@ -609,20 +548,20 @@ app.delete("/api/account", accountDeletionLimiter, async (req, res) => {
       [req.userId]
     );
     if (users.length === 0) {
-      return res.status(404).json({ error: "Account not found." });
+      return res.status(404).json(apiError("ACCOUNT_NOT_FOUND"));
     }
     const user = users[0];
-    const { value, error } = validateAccountDeletion(
+    const { value, error, code } = validateAccountDeletion(
       req.body || {},
       Boolean(user.password_hash)
     );
     if (error) {
-      return res.status(400).json({ error });
+      return res.status(400).json({ error, code });
     }
     if (user.password_hash) {
       const passwordOk = await bcrypt.compare(value.password, user.password_hash);
       if (!passwordOk) {
-        return res.status(401).json({ error: "Incorrect password." });
+        return res.status(401).json(apiError("INCORRECT_PASSWORD"));
       }
     }
 
@@ -657,7 +596,7 @@ app.delete("/api/account", accountDeletionLimiter, async (req, res) => {
     );
     if (result.affectedRows === 0) {
       await connection.rollback();
-      return res.status(404).json({ error: "Account not found." });
+      return res.status(404).json(apiError("ACCOUNT_NOT_FOUND"));
     }
     await connection.commit();
 
@@ -676,7 +615,7 @@ app.delete("/api/account", accountDeletionLimiter, async (req, res) => {
   } catch (err) {
     if (connection) await connection.rollback().catch(() => {});
     console.error("Account deletion failed:", err.message);
-    return res.status(500).json({ error: "Could not delete your account. Please try again." });
+    return res.status(500).json(apiError("ACCOUNT_DELETE_FAILED"));
   } finally {
     if (connection) connection.release();
   }
@@ -701,11 +640,10 @@ app.post("/api/diagnose", async (req, res) => {
   try {
     const device = String(req.body?.device || "").trim().slice(0, 300);
     const problem = String(req.body?.problem || "").trim();
+    const language = normaliseLanguage(req.body?.language);
 
     if (!device || !problem || problem.length > 5000) {
-      return res.status(400).json({
-        error: "Please provide a device and a problem description of 5000 characters or fewer.",
-      });
+      return res.status(400).json(apiError("VALIDATION_DIAGNOSIS_INPUT"));
     }
 
     const completion = await groq.chat.completions.create({
@@ -718,35 +656,19 @@ app.post("/api/diagnose", async (req, res) => {
         },
         {
           role: "user",
-          content: `
-${getDeviceDescription({ device })}
-
-Reported problem:
-${problem}
-
-Please provide:
-1. Likely causes of the reported problem.
-2. Safe troubleshooting steps.
-3. Estimated Repair Cost (India), using approximate price ranges in Indian Rupees (₹).
-4. The likely repair required and whether the estimate includes parts and labour, when known.
-5. When professional repair is needed.
-
-Clearly label costs as estimates, not guaranteed quotations. Explain when the device model or additional information is needed for a more accurate estimate.
-`,
+          content: buildDiagnosisPrompt({ device, problem, language }),
         },
       ],
 
       temperature: 0.3,
-      max_tokens: 1800,
+      max_tokens: TOKEN_BUDGETS.diagnosis,
     });
 
     const diagnosis =
       completion.choices?.[0]?.message?.content?.trim();
 
     if (!diagnosis) {
-      return res.status(502).json({
-        error: "The AI did not return a diagnosis. Please try again.",
-      });
+      return res.status(502).json(apiError("AI_DIAGNOSIS_EMPTY"));
     }
 
     let historyId = null;
@@ -761,17 +683,15 @@ Clearly label costs as estimates, not guaranteed quotations. Explain when the de
       success: true,
       diagnosis,
       historyId,
+      language,
     });
   } catch (error) {
     console.error("Text diagnosis failed:", error.message);
 
-    res.status(500).json({
-      error: "Diagnosis failed. Please try again.",
-      details:
-        process.env.NODE_ENV === "development"
-          ? error.message
-          : undefined,
-    });
+    res.status(500).json(apiError("AI_DIAGNOSIS_FAILED", {
+        details:
+          process.env.NODE_ENV === "development" ? error.message : undefined,
+      }));
   }
 });
 
@@ -871,6 +791,7 @@ async function extractVideoFrames(videoBuffer) {
 // model: device model
 // problem: description of the problem
 // mode: diagnosis or parts
+// language: en, hi, or kn (answer language; defaults to en)
 // --------------------------------------------------
 
 app.post(
@@ -879,9 +800,7 @@ app.post(
   async (req, res) => {
     try {
       if (!req.file) {
-        return res.status(400).json({
-          error: "Please upload an image or video.",
-        });
+        return res.status(400).json(apiError("UPLOAD_REQUIRED"));
       }
 
       const {
@@ -891,6 +810,8 @@ app.post(
         problem = "",
         mode = "diagnosis",
       } = req.body;
+      const language = normaliseLanguage(req.body.language);
+      const isParts = mode === "parts";
 
       const isVideo = req.file.mimetype.startsWith("video/");
 
@@ -914,56 +835,26 @@ app.post(
         },
       }));
 
-      let taskInstructions;
-
-      if (mode === "parts") {
-        taskInstructions = `
-Analyze the uploaded ${isVideo ? "video frames" : "image"} to help
-identify visible device components or spare parts.
-
-Please provide:
-1. **Likely part identification** — name the component if possible.
-2. **Visual evidence** — explain what you can actually see.
-3. **Purpose** — what the component normally does.
-4. **Possible issue** — only if supported by the visual evidence.
-5. **Compatibility information** — what model or part number is
-   needed to confirm the correct replacement.
-6. **Safety guidance** — whether professional inspection is advisable.
-
-Do not claim an exact identification when the image is unclear.
-Do not invent part numbers or guarantee compatibility.
-`;
-      } else {
-        taskInstructions = `
-Diagnose the reported device problem using the uploaded
-${isVideo ? "video frames" : "image"} and the user's description.
-
-Please provide:
-1. **What is visible**
-2. **Likely causes**
-3. **Safe troubleshooting steps**
-4. **When professional repair is needed**
-5. **Additional information needed**, if the cause is uncertain.
-
-Be clear about the limits of visual diagnosis.
-`;
-      }
+      const promptText = isParts
+        ? buildPartsPrompt({
+            category,
+            brand,
+            model,
+            problem,
+            language,
+            mediaType: isVideo ? "video" : "image",
+          })
+        : buildDiagnosisPrompt({
+            category,
+            brand,
+            model,
+            problem,
+            language,
+            mediaType: isVideo ? "video" : "image",
+          });
 
       const userContent = [
-        {
-          type: "text",
-          text: `
-${getDeviceDescription({ category, brand, model })}
-
-User's description:
-${problem || "No additional description provided."}
-
-${taskInstructions}
-
-Important: A video is represented by a small number of extracted
-visual frames. Do not claim to have heard or analyzed its audio.
-`,
-        },
+        { type: "text", text: promptText },
         ...imageContent,
       ];
 
@@ -982,16 +873,14 @@ visual frames. Do not claim to have heard or analyzed its audio.
         ],
 
         temperature: 0.2,
-        max_tokens: 1800,
+        max_tokens: isParts ? TOKEN_BUDGETS.parts : TOKEN_BUDGETS.diagnosis,
       });
 
       const diagnosis =
         completion.choices?.[0]?.message?.content?.trim();
 
       if (!diagnosis) {
-        return res.status(502).json({
-          error: "The AI did not return an analysis. Please try again.",
-        });
+        return res.status(502).json(apiError("AI_MEDIA_EMPTY"));
       }
 
       const deviceDescription = [category, brand, model]
@@ -1033,18 +922,16 @@ visual frames. Do not claim to have heard or analyzed its audio.
         historyId,
         mediaType: isVideo ? "video" : "image",
         mode,
+        language,
         framesAnalyzed: images.length,
       });
     } catch (error) {
       console.error("Media analysis failed:", error.message);
 
-      res.status(500).json({
-        error: "Image/video analysis failed. Please try again.",
+      res.status(500).json(apiError("AI_MEDIA_FAILED", {
         details:
-          process.env.NODE_ENV === "development"
-            ? error.message
-            : undefined,
-      });
+          process.env.NODE_ENV === "development" ? error.message : undefined,
+      }));
     }
   }
 );
@@ -1065,9 +952,7 @@ app.get("/api/devices", async (req, res) => {
   } catch (error) {
     console.error("Get devices failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not fetch devices.",
-    });
+    res.status(500).json(apiError("DEVICES_FETCH_FAILED"));
   }
 });
 
@@ -1081,9 +966,7 @@ app.post("/api/devices", async (req, res) => {
     const { category, brand, model, nickname } = req.body;
 
     if (!category || !brand || !model) {
-      return res.status(400).json({
-        error: "Category, brand, and model are required.",
-      });
+      return res.status(400).json(apiError("DEVICE_FIELDS_REQUIRED"));
     }
 
     const [result] = await db.execute(
@@ -1110,9 +993,7 @@ app.post("/api/devices", async (req, res) => {
   } catch (error) {
     console.error("Device registration error:", error);
 
-    return res.status(500).json({
-      error: "Failed to register device. Please try again.",
-    });
+    return res.status(500).json(apiError("DEVICE_CREATE_FAILED"));
   }
 });
 
@@ -1126,9 +1007,7 @@ app.delete("/api/devices/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
-        error: "Invalid device ID.",
-      });
+      return res.status(400).json(apiError("INVALID_DEVICE_ID"));
     }
 
     const [owned] = await db.execute(
@@ -1136,9 +1015,7 @@ app.delete("/api/devices/:id", async (req, res) => {
       [id, req.userId]
     );
     if (owned.length === 0) {
-      return res.status(404).json({
-        error: "Device not found.",
-      });
+      return res.status(404).json(apiError("DEVICE_NOT_FOUND"));
     }
 
     const [mediaRows] = await db.execute(
@@ -1171,9 +1048,7 @@ app.delete("/api/devices/:id", async (req, res) => {
   } catch (error) {
     console.error("Delete device failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not delete device.",
-    });
+    res.status(500).json(apiError("DEVICE_DELETE_FAILED"));
   }
 });
 
@@ -1196,9 +1071,7 @@ app.get("/api/history", async (req, res) => {
   } catch (error) {
     console.error("Get repair history failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not fetch repair history.",
-    });
+    res.status(500).json(apiError("HISTORY_FETCH_FAILED"));
   }
 });
 
@@ -1214,9 +1087,7 @@ app.delete("/api/history/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
-        error: "Invalid history ID.",
-      });
+      return res.status(400).json(apiError("INVALID_HISTORY_ID"));
     }
 
     const [result] = await db.execute(
@@ -1225,9 +1096,7 @@ app.delete("/api/history/:id", async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(404).json({
-        error: "Repair history record not found.",
-      });
+      return res.status(404).json(apiError("HISTORY_NOT_FOUND"));
     }
 
     res.json({
@@ -1238,9 +1107,7 @@ app.delete("/api/history/:id", async (req, res) => {
   } catch (error) {
     console.error("Delete repair history failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not delete repair history.",
-    });
+    res.status(500).json(apiError("HISTORY_DELETE_FAILED"));
   }
 });
 
@@ -1255,6 +1122,7 @@ app.delete("/api/history/:id", async (req, res) => {
 // device_id: registered device ID
 // checkpoint_day: 1, 7, 14, or 28
 // problem: optional description
+// language: en, hi, or kn (answer language; defaults to en)
 // media: image or video
 
 app.post(
@@ -1265,9 +1133,7 @@ app.post(
 
     try {
       if (!req.file) {
-        return res.status(400).json({
-          error: "Please upload an image or video.",
-        });
+        return res.status(400).json(apiError("UPLOAD_REQUIRED"));
       }
 
       savedFilePath = req.file.path;
@@ -1275,17 +1141,14 @@ app.post(
       const deviceId = Number(req.body.device_id);
       const checkpointDay = Number(req.body.checkpoint_day);
       const problem = String(req.body.problem || "").trim();
+      const language = normaliseLanguage(req.body.language);
 
       if (!Number.isInteger(deviceId) || deviceId <= 0) {
-        return res.status(400).json({
-          error: "A valid device_id is required.",
-        });
+        return res.status(400).json(apiError("INVALID_DEVICE_ID"));
       }
 
       if (![1, 7, 14, 28].includes(checkpointDay)) {
-        return res.status(400).json({
-          error: "checkpoint_day must be 1, 7, 14, or 28.",
-        });
+        return res.status(400).json(apiError("INVALID_CHECKPOINT_DAY"));
       }
 
       const [devices] = await db.execute(
@@ -1294,9 +1157,7 @@ app.post(
       );
 
       if (devices.length === 0) {
-        return res.status(404).json({
-          error: "Device not found.",
-        });
+        return res.status(404).json(apiError("DEVICE_NOT_FOUND"));
       }
 
       const device = devices[0];
@@ -1326,31 +1187,12 @@ app.post(
         },
       }));
 
-      const prompt = `
-You are analyzing a device for RepairMate's Machine Health Monitoring feature.
-
-Device category: ${device.category || "Unknown"}
-Brand: ${device.brand || "Unknown"}
-Model: ${device.model || "Unknown"}
-Checkpoint: Day ${checkpointDay}
-
-User's observations:
-${problem || "No additional observations provided."}
-
-Analyze only the visible evidence in the uploaded image or extracted video frames.
-
-Return a useful report containing:
-1. **Visible condition:** What can actually be seen?
-2. **Potential concerns:** Any visible wear, cracks, corrosion, damage, leakage, or other relevant signs.
-3. **Recommended actions:** Safe steps the user can take.
-4. **Monitoring recommendation:** What should be checked at the next checkpoint?
-5. **Limitations:** What cannot be determined from these images?
-
-Do not invent previous observations or claim a change without an earlier record to compare.
-Do not claim to analyze audio or detect sounds.
-Do not claim to determine the condition of internal components from external images alone.
-Use clear Markdown.
-`;
+      const prompt = buildHealthPrompt({
+        device,
+        checkpointDay,
+        problem,
+        language,
+      });
 
       const completion = await groq.chat.completions.create({
         model: VISION_MODEL,
@@ -1373,14 +1215,17 @@ Use clear Markdown.
         ],
 
         temperature: 0.2,
-        max_tokens: 1800,
+        max_tokens: TOKEN_BUDGETS.health,
       });
 
       const observations =
         completion.choices?.[0]?.message?.content?.trim();
 
       if (!observations) {
-        throw new Error("AI returned an empty health report.");
+        const emptyError = new Error("AI returned an empty health report.");
+        emptyError.apiCode = "AI_HEALTH_EMPTY";
+        emptyError.status = 502;
+        throw emptyError;
       }
 
       const [result] = await db.execute(
@@ -1404,6 +1249,7 @@ Use clear Markdown.
       res.status(201).json({
         success: true,
         message: "Health record created successfully.",
+        language,
         record: {
           id: result.insertId,
           device_id: deviceId,
@@ -1421,13 +1267,16 @@ Use clear Markdown.
         await fs.promises.unlink(savedFilePath).catch(() => {});
       }
 
-      res.status(500).json({
-        error: "Could not create health record.",
-        details:
-          process.env.NODE_ENV === "development"
-            ? error.message
-            : undefined,
-      });
+      res
+        .status(error.status || 500)
+        .json(
+          apiError(error.apiCode || "HEALTH_RECORD_CREATE_FAILED", {
+            details:
+              process.env.NODE_ENV === "development"
+                ? error.message
+                : undefined,
+          })
+        );
     }
   }
 );
@@ -1440,13 +1289,11 @@ app.get("/api/health-records/:deviceId", async (req, res) => {
     const deviceId = Number(req.params.deviceId);
 
     if (!Number.isInteger(deviceId) || deviceId <= 0) {
-      return res.status(400).json({
-        error: "Invalid device ID.",
-      });
+      return res.status(400).json(apiError("INVALID_DEVICE_ID"));
     }
 
     if (!(await userOwnsDevice(req.userId, deviceId))) {
-      return res.status(404).json({ error: "Device not found." });
+      return res.status(404).json(apiError("DEVICE_NOT_FOUND"));
     }
 
     const [rows] = await db.execute(
@@ -1470,13 +1317,11 @@ app.get("/api/health-records/:deviceId", async (req, res) => {
   } catch (error) {
     console.error("Get health timeline failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not retrieve health records.",
-    });
+    res.status(500).json(apiError("HEALTH_RECORDS_FETCH_FAILED"));
   }
 });
 
-// GET /api/health-records/:deviceId/compare
+// GET /api/health-records/:deviceId/compare?language=en|hi|kn
 // Compare the latest observations from different checkpoints.
 
 app.get(
@@ -1486,13 +1331,11 @@ app.get(
       const deviceId = Number(req.params.deviceId);
 
       if (!Number.isInteger(deviceId) || deviceId <= 0) {
-        return res.status(400).json({
-          error: "Invalid device ID.",
-        });
+        return res.status(400).json(apiError("INVALID_DEVICE_ID"));
       }
 
       if (!(await userOwnsDevice(req.userId, deviceId))) {
-        return res.status(404).json({ error: "Device not found." });
+        return res.status(404).json(apiError("DEVICE_NOT_FOUND"));
       }
 
       const [records] = await db.execute(
@@ -1522,43 +1365,24 @@ app.get(
         (a, b) => a.checkpoint_day - b.checkpoint_day
       );
 
+      const language = normaliseLanguage(req.query.language);
+
       if (checkpoints.length < 2) {
         return res.json({
           success: true,
           message:
             "Upload records for at least two different checkpoints to compare observations.",
+          code: "HEALTH_COMPARE_NEEDS_TWO_CHECKPOINTS",
           comparison: null,
           checkpoints,
+          language,
         });
       }
 
-      const comparisonPrompt = `
-You are comparing RepairMate machine health reports.
-
-Compare the following observations from different checkpoints for the same device.
-
-${checkpoints
-  .map(
-    (record) => `
-DAY ${record.checkpoint_day}:
-${record.observations}
-`
-  )
-  .join("\n")}
-
-Return:
-1. **Changes in observations:** What appears different in the written reports?
-2. **Potential deterioration:** Any concerning changes supported by the reports?
-3. **Stable observations:** What appears unchanged or cannot be assessed?
-4. **Recommended next steps:** Safe monitoring or professional inspection advice.
-
-Important:
-- You are comparing written AI observations, not directly comparing the original images.
-- Do not claim a physical change unless the reports support it.
-- State when evidence is insufficient.
-- Do not infer internal mechanical condition or audio changes.
-- Use clear Markdown.
-`;
+      const comparisonPrompt = buildComparisonPrompt({
+        checkpoints,
+        language,
+      });
 
       const completion = await groq.chat.completions.create({
         model: TEXT_MODEL,
@@ -1575,7 +1399,7 @@ Important:
         ],
 
         temperature: 0.2,
-        max_tokens: 1500,
+        max_tokens: TOKEN_BUDGETS.comparison,
       });
 
       const comparison =
@@ -1585,18 +1409,19 @@ Important:
         success: true,
         comparison:
           comparison || "The AI could not generate a comparison.",
+        // Present only when the AI returned nothing, so the frontend
+        // can show a localised message instead of the English fallback.
+        ...(comparison ? {} : { code: "AI_COMPARISON_EMPTY" }),
         checkpoints,
+        language,
       });
     } catch (error) {
       console.error("Compare health records failed:", error.message);
 
-      res.status(500).json({
-        error: "Could not compare health records.",
+      res.status(500).json(apiError("HEALTH_COMPARE_FAILED", {
         details:
-          process.env.NODE_ENV === "development"
-            ? error.message
-            : undefined,
-      });
+          process.env.NODE_ENV === "development" ? error.message : undefined,
+      }));
     }
   }
 );
@@ -1609,9 +1434,7 @@ app.delete("/api/health-records/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
-        error: "Invalid health record ID.",
-      });
+      return res.status(400).json(apiError("INVALID_HEALTH_RECORD_ID"));
     }
 
     const [rows] = await db.execute(
@@ -1623,9 +1446,7 @@ app.delete("/api/health-records/:id", async (req, res) => {
     );
 
     if (rows.length === 0) {
-      return res.status(404).json({
-        error: "Health record not found.",
-      });
+      return res.status(404).json(apiError("HEALTH_RECORD_NOT_FOUND"));
     }
 
     await db.execute(
@@ -1652,9 +1473,7 @@ app.delete("/api/health-records/:id", async (req, res) => {
   } catch (error) {
     console.error("Delete health record failed:", error.message);
 
-    res.status(500).json({
-      error: "Could not delete health record.",
-    });
+    res.status(500).json(apiError("HEALTH_RECORD_DELETE_FAILED"));
   }
 });
 
@@ -1665,7 +1484,7 @@ app.delete("/api/health-records/:id", async (req, res) => {
 async function handleStores(req, res, latValue, lngValue) {
   const coords = normalizeCoordinates(latValue, lngValue);
   if (!coords) {
-    return res.status(400).json({ error: "Valid lat and lng are required." });
+    return res.status(400).json(apiError("VALIDATION_COORDINATES"));
   }
   try {
     const [rows] = await db.query(
@@ -1682,7 +1501,7 @@ async function handleStores(req, res, latValue, lngValue) {
     return res.json(rows);
   } catch (error) {
     console.error("Stores error:", error.message);
-    return res.status(500).json({ error: "Could not load stores." });
+    return res.status(500).json(apiError("STORES_FETCH_FAILED"));
   }
 }
 
@@ -1705,37 +1524,27 @@ app.use((error, req, res, next) => {
   console.error("Request error:", error.message);
 
   if (error.message === "Not allowed by CORS") {
-    return res.status(403).json({ error: "Origin not allowed." });
+    return res.status(403).json(apiError("ORIGIN_NOT_ALLOWED"));
   }
 
   if (error instanceof multer.MulterError) {
     if (error.code === "LIMIT_FILE_SIZE") {
-      return res.status(413).json({
-        error: "File is too large. Maximum upload size is 25 MB.",
-      });
+      return res.status(413).json(apiError("FILE_TOO_LARGE"));
     }
 
-    return res.status(400).json({
-      error: error.message,
-    });
+    return res.status(400).json(apiError("UPLOAD_FAILED"));
   }
 
-  if (
-    error.message &&
-    error.message.startsWith("Unsupported file type")
-  ) {
-    return res.status(400).json({
-      error: error.message,
-    });
+  // Both upload fileFilters reject with an "Unsupported ..." message
+  // (diagnose-media and health-records word it slightly differently).
+  if (error.message && error.message.startsWith("Unsupported")) {
+    return res.status(400).json(apiError("UNSUPPORTED_FILE_TYPE"));
   }
 
-  res.status(500).json({
-    error: "An unexpected server error occurred.",
-    details:
-      process.env.NODE_ENV === "development"
-        ? error.message
-        : undefined,
-  });
+  res.status(500).json(apiError("SERVER_ERROR", {
+        details:
+          process.env.NODE_ENV === "development" ? error.message : undefined,
+      }));
 });
 
 // --------------------------------------------------

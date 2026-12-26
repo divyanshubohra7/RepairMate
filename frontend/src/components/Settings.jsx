@@ -9,8 +9,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { API_BASE, SUPPORT_EMAIL, authFetch, clearSession } from "../api";
+import { useLanguage } from "../i18n/useLanguage";
+import { localiseApiError, localiseCaughtError } from "../i18n/errors";
 
-export default function Settings({ user, language, onChangeLanguage, onAccountDeleted }) {
+export default function Settings({ user, onAccountDeleted }) {
+  const { language, changeLanguage, t } = useLanguage();
   const [confirmText, setConfirmText] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -21,7 +24,7 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
     event.preventDefault();
     setError("");
     if (confirmText.trim().toUpperCase() !== "DELETE") {
-      setError("Type DELETE to confirm account deletion.");
+      setError(t("typeDeleteError"));
       return;
     }
     setDeleting(true);
@@ -33,12 +36,12 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || "Could not delete your account.");
+        throw new Error(localiseApiError(language, data, "errDeleteAccountFailed"));
       }
       clearSession();
       onAccountDeleted();
     } catch (err) {
-      setError(err.message || "Could not delete your account. Please try again.");
+      setError(localiseCaughtError(language, err, "errDeleteAccountFailed"));
     } finally {
       setDeleting(false);
     }
@@ -48,30 +51,30 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
     <div className="rm2-stagger rm2-settings">
       <div className="rm2-page-head">
         <div>
-          <p className="rm2-eyebrow">Account</p>
-          <h2>Settings</h2>
-          <p className="rm2-sub">Profile, language, legal information and account controls.</p>
+          <p className="rm2-eyebrow">{t("account")}</p>
+          <h2>{t("settings")}</h2>
+          <p className="rm2-sub">{t("settingsSub")}</p>
         </div>
       </div>
 
       <section className="rm2-panel">
-        <h3 className="rm2-panel-title">Profile</h3>
+        <h3 className="rm2-panel-title">{t("profile")}</h3>
         <dl className="rm2-settings-list">
           <div>
-            <dt>Name</dt>
+            <dt>{t("name")}</dt>
             <dd>{user?.name || "—"}</dd>
           </div>
           <div>
-            <dt>Email</dt>
+            <dt>{t("email")}</dt>
             <dd>{user?.email || "—"}</dd>
           </div>
         </dl>
         <label className="rm2-field">
-          <span className="rm2-label">Language</span>
+          <span className="rm2-label">{t("language")}</span>
           <select
             className="rm2-select"
             value={language}
-            onChange={(event) => onChangeLanguage(event.target.value)}
+            onChange={(event) => changeLanguage(event.target.value)}
           >
             <option value="en">English</option>
             <option value="hi">हिन्दी</option>
@@ -81,42 +84,40 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
       </section>
 
       <section className="rm2-panel">
-        <h3 className="rm2-panel-title">Privacy, terms and support</h3>
+        <h3 className="rm2-panel-title">{t("privacyTermsSupport")}</h3>
         <div className="rm2-settings-links">
           <a href="/privacy" className="rm2-settings-link">
             <ShieldCheck size={17} aria-hidden="true" />
-            <span><strong>Privacy Policy</strong><small>What we collect and who processes it</small></span>
+            <span><strong>{t("privacyPolicy")}</strong><small>{t("privacyLinkSub")}</small></span>
           </a>
           <a href="/terms" className="rm2-settings-link">
             <FileText size={17} aria-hidden="true" />
-            <span><strong>Terms of Service</strong><small>AI safety, accounts and liability</small></span>
+            <span><strong>{t("termsOfService")}</strong><small>{t("termsLinkSub")}</small></span>
           </a>
           <a href="/delete-account" className="rm2-settings-link">
             <Trash2 size={17} aria-hidden="true" />
-            <span><strong>Account deletion information</strong><small>What deletion removes and web request route</small></span>
+            <span><strong>{t("deletionInfoTitle")}</strong><small>{t("deletionInfoSub")}</small></span>
           </a>
           {SUPPORT_EMAIL && (
             <a href={`mailto:${SUPPORT_EMAIL}`} className="rm2-settings-link">
               <Mail size={17} aria-hidden="true" />
-              <span><strong>Contact support</strong><small>{SUPPORT_EMAIL}</small></span>
+              <span><strong>{t("contactSupport")}</strong><small>{SUPPORT_EMAIL}</small></span>
             </a>
           )}
         </div>
         {!SUPPORT_EMAIL && (
           <p className="rm2-hint">
-            Support contact is shown on our Google Play store listing.
+            {t("supportOnListing")}
           </p>
         )}
       </section>
 
       <section className="rm2-panel rm2-danger-zone">
         <h3 className="rm2-panel-title">
-          <AlertTriangle size={18} aria-hidden="true" /> Danger zone
+          <AlertTriangle size={18} aria-hidden="true" /> {t("dangerZone")}
         </h3>
         <p className="rm2-panel-sub">
-          Permanently delete your account, registered devices, repair
-          history, Machine Health records and AI reports. This cannot be
-          undone.
+{t("dangerZoneDesc")}
         </p>
 
         {!showDelete ? (
@@ -126,13 +127,13 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
             onClick={() => setShowDelete(true)}
           >
             <Trash2 size={16} aria-hidden="true" />
-            Delete account
+            {t("deleteAccount")}
           </button>
         ) : (
           <form onSubmit={handleDeleteAccount} className="rm2-delete-form">
             <label className="rm2-field">
               <span className="rm2-label">
-                <Lock size={14} aria-hidden="true" /> Password (password accounts)
+                <Lock size={14} aria-hidden="true" /> {t("passwordAccountsLabel")}
               </span>
               <input
                 type="password"
@@ -140,11 +141,11 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
-                placeholder="Leave blank only if you signed up with Google"
+                placeholder={t("passwordGooglePlaceholder")}
               />
             </label>
             <label className="rm2-field">
-              <span className="rm2-label">Type DELETE to confirm</span>
+              <span className="rm2-label">{t("typeDeleteConfirm")}</span>
               <input
                 type="text"
                 className="rm2-input"
@@ -166,7 +167,7 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
                 ) : (
                   <Trash2 size={16} aria-hidden="true" />
                 )}
-                {deleting ? "Deleting..." : "Permanently delete my account"}
+                {deleting ? t("deleting") : t("permanentlyDelete")}
               </button>
               <button
                 type="button"
@@ -179,7 +180,7 @@ export default function Settings({ user, language, onChangeLanguage, onAccountDe
                   setConfirmText("");
                 }}
               >
-                Cancel
+                {t("cancel")}
               </button>
             </div>
           </form>
