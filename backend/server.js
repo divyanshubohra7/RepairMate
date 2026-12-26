@@ -14,6 +14,13 @@ const os = require("os");
 const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
+const {
+  buildAllowedOrigins,
+  isOriginAllowed,
+  normalizeCoordinates,
+  validateAiReport,
+  validateAccountDeletion,
+} = require("./lib/playReadiness");
 const HEALTH_UPLOAD_DIR = path.join(
   os.tmpdir(),
   "repairmate-health-uploads"
@@ -54,21 +61,36 @@ const healthUpload = multer({
 dotenv.config();
 
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(self)"
+  );
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
+  }
+  next();
+});
 const PORT = process.env.PORT || 5000;
 const execFileAsync = promisify(execFile);
 
-const allowedOrigins = [
-  "http://localhost:5173",
-  "https://repair-mate-six.vercel.app"
-];
+// Website + Capacitor app origins; extend via CORS_ORIGINS (comma list).
+const allowedOrigins = buildAllowedOrigins(process.env.CORS_ORIGINS);
 
 app.use(cors({
   origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (isOriginAllowed(origin, allowedOrigins)) {
       callback(null, true);
     } else {
-      callback(new Error("Not allowed by CORS: " + origin));
+      callback(new Error("Not allowed by CORS"));
     }
   },
   credentials: true
@@ -197,6 +219,10 @@ Follow these rules:
     * When Professional Repair Is Needed
 19. For spare-parts identification, provide a price estimate only when reasonably possible. Explain that compatibility must be confirmed before purchasing.
 20. Finish with a short safety note when appropriate.
+21. Refuse or redirect requests for instructions that would help with weapons, bypassing safety systems, defeating locks/alarms, or other harmful or illegal activity; offer a safe, lawful alternative instead.
+22. For mains electricity, gas, refrigerants, pressurised systems, or swollen/damaged lithium batteries, do not give step-by-step internal repair instructions. Tell the user to stop, keep clear, and contact a qualified technician or emergency services if there is immediate danger.
+23. Never ask the user to share passwords, OTPs, payment details, or identity documents.
+24. If the user describes an emergency (fire, gas leak, electric shock, flooding near electrics), lead with the emergency action before any troubleshooting.
     `;
 
 // --------------------------------------------------
@@ -512,6 +538,150 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
 // Every route below this line is private.
 app.use("/api", requireAuth);
 
+// --------------------------------------------------
+// AI CONTENT REPORTS + ACCOUNT DELETION (Play policy)
+// --------------------------------------------------
+
+const aiReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many reports. Try again in a few minutes." },
+});
+
+const accountDeletionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many attempts. Try again in a few minutes." },
+});
+
+let aiReportsTableReady = null;
+function ensureAiReportsTable() {
+  if (!aiReportsTableReady) {
+    aiReportsTableReady = db.execute(
+      `CREATE TABLE IF NOT EXISTS ai_reports (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        user_id BIGINT UNSIGNED NOT NULL,
+        reason VARCHAR(32) NOT NULL,
+        note VARCHAR(1000) NULL,
+        context VARCHAR(120) NULL,
+        output_excerpt TEXT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_ai_reports_user (user_id),
+        KEY idx_ai_reports_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    ).catch((error) => {
+      aiReportsTableReady = null;
+      throw error;
+    });
+  }
+  return aiReportsTableReady;
+}
+
+app.post("/api/ai-reports", aiReportLimiter, async (req, res) => {
+  const { value, error } = validateAiReport(req.body || {});
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  try {
+    await ensureAiReportsTable();
+    const [result] = await db.execute(
+      `INSERT INTO ai_reports (user_id, reason, note, context, output_excerpt)
+       VALUES (?, ?, ?, ?, ?)`,
+      [req.userId, value.reason, value.note || null, value.context, value.outputExcerpt || null]
+    );
+    return res.status(201).json({ success: true, id: result.insertId });
+  } catch (err) {
+    console.error("AI report failed:", err.message);
+    return res.status(500).json({ error: "Could not send the report. Please try again." });
+  }
+});
+
+app.delete("/api/account", accountDeletionLimiter, async (req, res) => {
+  let connection;
+  try {
+    const [users] = await db.execute(
+      "SELECT id, password_hash FROM users WHERE id = ?",
+      [req.userId]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ error: "Account not found." });
+    }
+    const user = users[0];
+    const { value, error } = validateAccountDeletion(
+      req.body || {},
+      Boolean(user.password_hash)
+    );
+    if (error) {
+      return res.status(400).json({ error });
+    }
+    if (user.password_hash) {
+      const passwordOk = await bcrypt.compare(value.password, user.password_hash);
+      if (!passwordOk) {
+        return res.status(401).json({ error: "Incorrect password." });
+      }
+    }
+
+    // Collect any legacy on-disk health media paths before deleting rows.
+    const [mediaRows] = await db.execute(
+      `SELECT hr.file_path
+       FROM health_records hr
+       JOIN devices d ON d.id = hr.device_id
+       WHERE d.user_id = ? AND hr.file_path IS NOT NULL`,
+      [req.userId]
+    ).catch(() => [[]]);
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    await connection.execute(
+      `DELETE hr FROM health_records hr
+       JOIN devices d ON d.id = hr.device_id
+       WHERE d.user_id = ?`,
+      [req.userId]
+    );
+    await connection.execute("DELETE FROM devices WHERE user_id = ?", [req.userId]);
+    await connection.execute("DELETE FROM repair_history WHERE user_id = ?", [req.userId]);
+    // ai_reports may not exist yet on older deployments.
+    await ensureAiReportsTable().catch(() => {});
+    await connection.execute("DELETE FROM ai_reports WHERE user_id = ?", [req.userId])
+      .catch((err) => {
+        if (err.code !== "ER_NO_SUCH_TABLE") throw err;
+      });
+    const [result] = await connection.execute(
+      "DELETE FROM users WHERE id = ?",
+      [req.userId]
+    );
+    if (result.affectedRows === 0) {
+      await connection.rollback();
+      return res.status(404).json({ error: "Account not found." });
+    }
+    await connection.commit();
+
+    const uploadRoot = path.resolve(HEALTH_UPLOAD_DIR);
+    await Promise.all(
+      mediaRows.map(async (row) => {
+        if (!row.file_path) return;
+        const storedPath = path.resolve(row.file_path);
+        if (storedPath.startsWith(uploadRoot + path.sep)) {
+          await fs.promises.unlink(storedPath).catch(() => {});
+        }
+      })
+    );
+
+    return res.json({ success: true, message: "Account deleted successfully." });
+  } catch (err) {
+    if (connection) await connection.rollback().catch(() => {});
+    console.error("Account deletion failed:", err.message);
+    return res.status(500).json({ error: "Could not delete your account. Please try again." });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
 // Health records belong to a device, so check the device's owner.
 async function userOwnsDevice(userId, deviceId) {
   const [rows] = await db.execute(
@@ -529,11 +699,12 @@ async function userOwnsDevice(userId, deviceId) {
 
 app.post("/api/diagnose", async (req, res) => {
   try {
-    const { device, problem } = req.body;
+    const device = String(req.body?.device || "").trim().slice(0, 300);
+    const problem = String(req.body?.problem || "").trim();
 
-    if (!device || !problem) {
+    if (!device || !problem || problem.length > 5000) {
       return res.status(400).json({
-        error: "Please provide both device and problem.",
+        error: "Please provide a device and a problem description of 5000 characters or fewer.",
       });
     }
 
@@ -960,19 +1131,38 @@ app.delete("/api/devices/:id", async (req, res) => {
       });
     }
 
-    const [result] = await db.execute(
-      "DELETE FROM devices WHERE id = ? AND user_id = ?",
+    const [owned] = await db.execute(
+      "SELECT id FROM devices WHERE id = ? AND user_id = ?",
       [id, req.userId]
     );
-
-    if (result.affectedRows === 0) {
+    if (owned.length === 0) {
       return res.status(404).json({
         error: "Device not found.",
       });
     }
 
-    // Remove the health records that belonged to this device.
+    const [mediaRows] = await db.execute(
+      "SELECT file_path FROM health_records WHERE device_id = ?",
+      [id]
+    ).catch(() => [[]]);
+
+    // Remove health records before the device so no orphans remain.
     await db.execute("DELETE FROM health_records WHERE device_id = ?", [id]);
+    await db.execute(
+      "DELETE FROM devices WHERE id = ? AND user_id = ?",
+      [id, req.userId]
+    );
+
+    const uploadRoot = path.resolve(HEALTH_UPLOAD_DIR);
+    await Promise.all(
+      mediaRows.map(async (row) => {
+        if (!row.file_path) return;
+        const storedPath = path.resolve(row.file_path);
+        if (storedPath.startsWith(uploadRoot + path.sep)) {
+          await fs.promises.unlink(storedPath).catch(() => {});
+        }
+      })
+    );
 
     res.json({
       success: true,
@@ -1201,10 +1391,15 @@ Use clear Markdown.
           deviceId,
           checkpointDay,
           isVideo ? "video" : "image",
-          savedFilePath,
+          // Media is analysed transiently and deleted below; the
+          // written observations are what we retain.
+          "transient-not-retained",
           observations,
         ]
       );
+
+      await fs.promises.unlink(savedFilePath).catch(() => {});
+      savedFilePath = null;
 
       res.status(201).json({
         success: true,
@@ -1467,32 +1662,40 @@ app.delete("/api/health-records/:id", async (req, res) => {
 // STORES NEAR ME
 // --------------------------------------------------
 
-app.get("/api/stores", async (req, res) => {
-  const lat = parseFloat(req.query.lat);
-  const lng = parseFloat(req.query.lng);
-
-  if (Number.isNaN(lat) || Number.isNaN(lng)) {
-    return res.status(400).json({ error: "lat and lng are required" });
+async function handleStores(req, res, latValue, lngValue) {
+  const coords = normalizeCoordinates(latValue, lngValue);
+  if (!coords) {
+    return res.status(400).json({ error: "Valid lat and lng are required." });
   }
-
   try {
     const [rows] = await db.query(
-      `SELECT *, (6371 * ACOS(
-          LEAST(1, COS(RADIANS(?)) * COS(RADIANS(lat)) * COS(RADIANS(lng) - RADIANS(?)) +
-          SIN(RADIANS(?)) * SIN(RADIANS(lat)))
-        )) AS distance_km
+      `SELECT id, name, address, phone, lat, lng,
+          (6371 * ACOS(
+            LEAST(1, COS(RADIANS(?)) * COS(RADIANS(lat)) * COS(RADIANS(lng) - RADIANS(?)) +
+            SIN(RADIANS(?)) * SIN(RADIANS(lat)))
+          )) AS distance_km
        FROM stores
        ORDER BY distance_km ASC
        LIMIT 20`,
-      [lat, lng, lat]
+      [coords.lat, coords.lng, coords.lat]
     );
-
-    res.json(rows);
+    return res.json(rows);
   } catch (error) {
     console.error("Stores error:", error.message);
-    res.status(500).json({ error: "Could not load stores." });
+    return res.status(500).json({ error: "Could not load stores." });
   }
-});
+}
+
+// Preferred: coordinates in the POST body (kept out of URLs/logs),
+// already rounded by the client and rounded again here.
+app.post("/api/stores", (req, res) =>
+  handleStores(req, res, req.body?.lat, req.body?.lng)
+);
+
+// Backwards-compatible GET for older website builds.
+app.get("/api/stores", (req, res) =>
+  handleStores(req, res, req.query.lat, req.query.lng)
+);
 
 // --------------------------------------------------
 // MULTER / GENERAL ERROR HANDLER
@@ -1500,6 +1703,10 @@ app.get("/api/stores", async (req, res) => {
 
 app.use((error, req, res, next) => {
   console.error("Request error:", error.message);
+
+  if (error.message === "Not allowed by CORS") {
+    return res.status(403).json({ error: "Origin not allowed." });
+  }
 
   if (error instanceof multer.MulterError) {
     if (error.code === "LIMIT_FILE_SIZE") {
@@ -1535,6 +1742,8 @@ app.use((error, req, res, next) => {
 // START SERVER
 // --------------------------------------------------
 
+module.exports = app;
+
 async function startServer() {
   try {
     const connection = await db.getConnection();
@@ -1559,4 +1768,6 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}

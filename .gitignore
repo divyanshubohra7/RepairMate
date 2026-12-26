@@ -2,6 +2,17 @@
 .env
 .env.*
 !.env.example
+!frontend/.env.example
+# Public build config only (VITE_* values ship in the bundle; never secrets)
+!frontend/.env.production
+
+# Signing material — NEVER commit
+*.keystore
+*.jks
+key.properties
+frontend/android/key.properties
+google-services.json
+frontend/android/app/google-services.json
 
 # Dependencies
 node_modules/
@@ -10,6 +21,15 @@ node_modules/
 dist/
 frontend/dist/
 backend/dist/
+
+# Android / Capacitor build outputs
+frontend/android/app/build/
+frontend/android/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/capacitor-cordova-android-plugins/
+*.aab
+*.apk
 
 # Uploaded files
 backend/health-uploads/

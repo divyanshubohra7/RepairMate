@@ -1,4 +1,23 @@
-export const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import { Capacitor } from "@capacitor/core";
+
+// Production builds must never fall back to a developer machine. The
+// .env.production file pins this too; this is the belt-and-braces default
+// so a misconfigured Android/web build still talks to the live backend.
+export const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD
+    ? "https://repair-mate-mbov.vercel.app"
+    : "http://localhost:5000");
+
+export const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL || "").trim();
+
+export function isNativeApp() {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 const TOKEN_KEY = "repairmate-token";
 const USER_KEY = "repairmate-user";
@@ -41,7 +60,19 @@ export async function authFetch(url, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(url, { ...options, headers });
+  let response;
+  try {
+    response = await fetch(url, { ...options, headers });
+  } catch (err) {
+    const offline =
+      typeof navigator !== "undefined" && navigator.onLine === false;
+    throw new Error(
+      offline
+        ? "You appear to be offline. Check your connection and try again."
+        : "Unable to connect to RepairMate. Please try again.",
+      { cause: err }
+    );
+  }
 
   if (response.status === 401) {
     clearSession();

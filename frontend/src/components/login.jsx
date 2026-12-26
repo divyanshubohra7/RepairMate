@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import { t } from "../i18n/translations";
-import { API_BASE, saveSession } from "../api";
+import { API_BASE, SUPPORT_EMAIL, isNativeApp, saveSession } from "../api";
 
 export default function Login({ language, onLogin }) {
   const [mode, setMode] = useState("login");
@@ -32,6 +32,8 @@ export default function Login({ language, onLogin }) {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
+  const nativeApp = isNativeApp();
 
   const translate = (key) => t(language, key);
 
@@ -540,6 +542,46 @@ export default function Login({ language, onLogin }) {
 
             )}
 
+            {mode === "register" && (
+              <p className="rm2-hint">
+                By creating an account you agree to our{" "}
+                <a href="/terms">Terms of Service</a> and{" "}
+                <a href="/privacy">Privacy Policy</a>.
+              </p>
+            )}
+
+            {mode === "login" && (
+              <div className="rm2-forgot">
+                <button
+                  type="button"
+                  onClick={() => setShowForgot((current) => !current)}
+                  aria-expanded={showForgot}
+                >
+                  Forgot password?
+                </button>
+                {showForgot && (
+                  <p className="rm2-forgot-note">
+                    {nativeApp
+                      ? "Password reset by email is not available in the app yet. "
+                      : "Password reset by email is not available yet. "}
+                    {SUPPORT_EMAIL ? (
+                      <>
+                        Email{" "}
+                        <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("RepairMate password help")}`}>
+                          {SUPPORT_EMAIL}
+                        </a>{" "}
+                        from your account email and we will help you regain access.
+                      </>
+                    ) : (
+                      "Contact support using the email on our Google Play store listing from your account email and we will help you regain access."
+                    )}{" "}
+                    If you signed up with Google on the website, use Continue
+                    with Google there.
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* SUBMIT BUTTON */}
 
             <button
@@ -572,15 +614,25 @@ export default function Login({ language, onLogin }) {
 
           {/* DIVIDER */}
 
-          <div className="rm2-divider">
-            <span>OR CONTINUE WITH</span>
-          </div>
+          {!nativeApp && (
+            <div className="rm2-divider">
+              <span>OR CONTINUE WITH</span>
+            </div>
+          )}
 
-          {/* GOOGLE SIGN IN */}
+          {/* GOOGLE SIGN IN (website only; web GIS is unreliable in the
+              Android WebView, so the app uses email/password) */}
 
           <div className="rm2-google">
 
-            {missingClientId ? (
+            {nativeApp ? (
+
+              <p className="rm2-native-note">
+                In the Android app, sign in with your email and password.
+                Google Sign-In is available on the RepairMate website.
+              </p>
+
+            ) : missingClientId ? (
 
               <p className="rm2-alert-error">
                 Google Sign-In is currently unavailable.
@@ -612,6 +664,14 @@ export default function Login({ language, onLogin }) {
           <p className="rm2-login-foot">
             Secure authentication powered by RepairMate.
           </p>
+
+          <nav className="rm2-login-legal" aria-label="Legal">
+            <a href="/privacy">Privacy Policy</a>
+            <span aria-hidden="true">·</span>
+            <a href="/terms">Terms of Service</a>
+            <span aria-hidden="true">·</span>
+            <a href="/delete-account">Delete account</a>
+          </nav>
 
         </div>
 
