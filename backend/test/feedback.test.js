@@ -137,3 +137,51 @@ test("feedback/admin error codes exist in the API contract", () => {
     assert.ok(ERROR_CODES.includes(code), code);
   }
 });
+
+const { buildAdminFeedbackQueries } = require("../lib/feedback");
+
+test("admin list query inlines LIMIT/OFFSET integers, never binds them", () => {
+  // Regression: mysql2 execute() binds JS numbers as DOUBLE in
+  // prepared statements and MySQL rejects LIMIT ? with
+  // "Incorrect arguments to LIMIT" (live admin inbox failure).
+  const { listSql, listParams, countSql, countParams } =
+    buildAdminFeedbackQueries(parseFeedbackQuery({ page: "1", limit: "20" }));
+  assert.match(listSql, /LIMIT 20 OFFSET 0/);
+  assert.doesNotMatch(listSql, /LIMIT \?/);
+  assert.doesNotMatch(listSql, /OFFSET \?/);
+  assert.deepEqual(listParams, []);
+  assert.deepEqual(countParams, []);
+  assert.match(countSql, /COUNT\(\*\)/);
+});
+
+test("admin list query binds filters/search and clamps pagination", () => {
+  const q = buildAdminFeedbackQueries(
+    parseFeedbackQuery({
+      page: "3",
+      limit: "500",
+      status: "new",
+      category: "bug",
+      search: "100%_crash\\",
+    })
+  );
+  assert.match(q.listSql, /LIMIT 50 OFFSET 100/);
+  assert.deepEqual(q.listParams, [
+    "new",
+    "bug",
+    "%100\\%\\_crash\\\\%",
+    "%100\\%\\_crash\\\\%",
+    "%100\\%\\_crash\\\\%",
+  ]);
+  assert.deepEqual(q.countParams, q.listParams);
+  // Hostile pagination input can only become clamped integers.
+  const hostile = buildAdminFeedbackQueries({
+    limit: "20; DROP TABLE feedback",
+    offset: "-5 OR 1=1",
+    status: "new'; DROP TABLE feedback; --",
+    category: null,
+    search: "",
+  });
+  assert.match(hostile.listSql, /LIMIT 20 OFFSET 0/);
+  assert.doesNotMatch(hostile.listSql, /DROP/);
+  assert.deepEqual(hostile.listParams, []);
+});

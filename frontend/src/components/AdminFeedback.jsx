@@ -87,15 +87,21 @@ export default function AdminFeedback() {
       ]);
       const list = await listResponse.json().catch(() => ({}));
       const statsData = await statsResponse.json().catch(() => ({}));
+      // Apply whichever half succeeded so one failing request does
+      // not blank the whole inbox; still surface the error.
+      if (statsResponse.ok) {
+        setStats(statsData);
+      }
+      if (listResponse.ok) {
+        setItems(Array.isArray(list.feedback) ? list.feedback : []);
+        setTotalPages(list.totalPages || 1);
+      }
       if (!listResponse.ok) {
         throw new Error(localiseApiError(language, list, "errFeedbackLoad"));
       }
       if (!statsResponse.ok) {
         throw new Error(localiseApiError(language, statsData, "errFeedbackLoad"));
       }
-      setItems(Array.isArray(list.feedback) ? list.feedback : []);
-      setTotalPages(list.totalPages || 1);
-      setStats(statsData);
     } catch (err) {
       setError(localiseCaughtError(language, err, "errFeedbackLoad"));
     } finally {

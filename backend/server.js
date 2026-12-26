@@ -38,7 +38,7 @@ const {
   parseFeedbackId,
   parseFeedbackQuery,
   isAdminEmail,
-  escapeLike,
+  buildAdminFeedbackQueries,
 } = require("./lib/feedback");
 const HEALTH_UPLOAD_DIR = path.join(
   os.tmpdir(),
@@ -619,7 +619,7 @@ app.post("/api/feedback", feedbackLimiter, async (req, res) => {
     );
     return res.status(201).json({ success: true, id: result.insertId });
   } catch (err) {
-    console.error("Feedback submit failed:", err.message);
+    console.error("Feedback submit failed:", err.code || "", err.message);
     return res.status(500).json(apiError("FEEDBACK_FAILED"));
   }
 });
@@ -655,43 +655,12 @@ app.get("/api/admin/me", async (req, res) => {
 
 app.get("/api/admin/feedback", requireAdmin, async (req, res) => {
   const query = parseFeedbackQuery(req.query || {});
-  const clauses = [];
-  const params = [];
-  if (query.status) {
-    clauses.push("f.status = ?");
-    params.push(query.status);
-  }
-  if (query.category) {
-    clauses.push("f.category = ?");
-    params.push(query.category);
-  }
-  if (query.search) {
-    const like = `%${escapeLike(query.search)}%`;
-    clauses.push(
-      "(f.message LIKE ? ESCAPE '\\\\' OR u.name LIKE ? ESCAPE '\\\\' OR u.email LIKE ? ESCAPE '\\\\')"
-    );
-    params.push(like, like, like);
-  }
-  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const { countSql, countParams, listSql, listParams } =
+    buildAdminFeedbackQueries(query);
   try {
     await ensureFeedbackTable();
-    const [[countRow]] = await db.execute(
-      `SELECT COUNT(*) AS total
-       FROM feedback f JOIN users u ON u.id = f.user_id ${where}`,
-      params
-    );
-    const [rows] = await db.execute(
-      `SELECT f.id, f.category, f.rating, f.message, f.contact_ok,
-              f.language, f.platform, f.app_version, f.status,
-              f.created_at, f.updated_at,
-              u.name AS user_name, u.email AS user_email
-       FROM feedback f
-       JOIN users u ON u.id = f.user_id
-       ${where}
-       ORDER BY f.created_at DESC, f.id DESC
-       LIMIT ? OFFSET ?`,
-      [...params, query.limit, query.offset]
-    );
+    const [[countRow]] = await db.execute(countSql, countParams);
+    const [rows] = await db.execute(listSql, listParams);
     const total = Number(countRow?.total || 0);
     return res.json({
       feedback: rows.map((row) => ({
@@ -704,7 +673,7 @@ app.get("/api/admin/feedback", requireAdmin, async (req, res) => {
       totalPages: Math.max(1, Math.ceil(total / query.limit)),
     });
   } catch (err) {
-    console.error("Admin feedback load failed:", err.message);
+    console.error("Admin feedback load failed:", err.code || "", err.message);
     return res.status(500).json(apiError("FEEDBACK_LOAD_FAILED"));
   }
 });
@@ -738,7 +707,7 @@ app.get("/api/admin/feedback/stats", requireAdmin, async (req, res) => {
       ),
     });
   } catch (err) {
-    console.error("Admin feedback stats failed:", err.message);
+    console.error("Admin feedback stats failed:", err.code || "", err.message);
     return res.status(500).json(apiError("FEEDBACK_LOAD_FAILED"));
   }
 });
