@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { authFetch } from "../api";
+import { API_BASE, authFetch } from "../api";
+import { AiDisclosure, AiReportButton } from "./AiSafety";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -17,7 +18,6 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const DEVICE_OPTIONS = {
   "Washing Machine": {
@@ -301,7 +301,7 @@ function ReportIssue({ onBack }) {
     } catch (err) {
       setError(
         err.message ||
-          "Unable to connect to RepairMate. Please check that the backend is running."
+          "Unable to connect to RepairMate. Please check your connection and try again."
       );
     } finally {
       setLoading(false);
@@ -681,6 +681,8 @@ function ReportIssue({ onBack }) {
           </div>
         </section>
 
+        <AiDisclosure />
+
         {error && (
           <div role="alert" className="rm2-alert-error">
             <AlertCircle size={18} />
@@ -763,6 +765,11 @@ function ReportIssue({ onBack }) {
             faults or guarantee spare-part compatibility. Seek qualified
             professional help for electrical or hazardous repairs.
           </p>
+
+          <AiReportButton
+            context={mode === "parts" ? "report-issue:parts" : "report-issue:diagnosis"}
+            output={diagnosis}
+          />
         </section>
       )}
     </div>

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
-import { LoaderCircle, MapPin, Phone, Store } from "lucide-react";
+import { LoaderCircle, LocateFixed, MapPin, Phone, Store } from "lucide-react";
+import { Geolocation } from "@capacitor/geolocation";
 import { authFetch } from "../api";
 
 L.Marker.prototype.options.icon = L.icon({
@@ -34,44 +35,88 @@ function Recenter({ position, stores }) {
   return null;
 }
 
+const roundCoord = (value) => Math.round(Number(value) * 100) / 100;
+
 export default function StoresNearMe({ apiUrl }) {
   const [position, setPosition] = useState(BENGALURU);
   const [stores, setStores] = useState([]);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [locating, setLocating] = useState(false);
+  const [usingLocation, setUsingLocation] = useState(false);
 
-  useEffect(() => {
-    const load = async (lat, lng) => {
+  const load = useCallback(
+    async (lat, lng) => {
+      setLoading(true);
       try {
-        const res = await authFetch(`${apiUrl}/stores?lat=${lat}&lng=${lng}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setStores(await res.json());
+        const res = await authFetch(`${apiUrl}/stores`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lat: roundCoord(lat),
+            lng: roundCoord(lng),
+          }),
+        });
+        const data = await res.json().catch(() => []);
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        setStores(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Stores load failed:", err.message);
-        setNotice("Could not load stores.");
+        setNotice(
+          err.message || "Could not load stores. Please try again."
+        );
+        setStores([]);
       } finally {
         setLoading(false);
       }
-    };
+    },
+    [apiUrl]
+  );
 
-    if (!navigator.geolocation) {
-      setNotice("Location not supported, showing Bengaluru.");
-      load(...BENGALURU);
-      return;
-    }
+  // Default view never requests location. The user opts in below.
+  useEffect(() => {
+    load(...BENGALURU);
+  }, [load]);
 
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const pos = [p.coords.latitude, p.coords.longitude];
-        setPosition(pos);
-        load(...pos);
-      },
-      () => {
-        setNotice("Location denied, showing Bengaluru.");
-        load(...BENGALURU);
+  async function useMyLocation() {
+    setLocating(true);
+    setNotice("");
+    try {
+      const permission = await Geolocation.requestPermissions({
+        permissions: ["coarseLocation"],
+      }).catch(() => null);
+      if (
+        permission &&
+        permission.coarseLocation !== "granted" &&
+        permission.location !== "granted"
+      ) {
+        throw new Error("denied");
       }
-    );
-  }, [apiUrl]);
+      const result = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: false,
+        timeout: 10000,
+        maximumAge: 300000,
+      });
+      const pos = [
+        roundCoord(result.coords.latitude),
+        roundCoord(result.coords.longitude),
+      ];
+      setPosition(pos);
+      setUsingLocation(true);
+      await load(...pos);
+    } catch {
+      setUsingLocation(false);
+      setPosition(BENGALURU);
+      setNotice(
+        "Location unavailable or denied, showing Bengaluru instead. You can still browse stores and open Google Maps."
+      );
+      await load(...BENGALURU);
+    } finally {
+      setLocating(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -104,6 +149,35 @@ export default function StoresNearMe({ apiUrl }) {
         )}
       </div>
 
+      <section className="rm2-panel rm2-location-card">
+        <div>
+          <h4 className="rm2-panel-title">Find stores near you</h4>
+          <p className="rm2-panel-sub">
+            RepairMate uses only your approximate location, rounded before
+            it is sent to our server, to sort nearby repair stores. It is
+            not stored in your account and never collected in the
+            background. See our <a href="/privacy">Privacy Policy</a>.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="rm2-btn rm2-btn-primary"
+          onClick={useMyLocation}
+          disabled={locating}
+        >
+          {locating ? (
+            <LoaderCircle size={16} className="rm2-spin" aria-hidden="true" />
+          ) : (
+            <LocateFixed size={16} aria-hidden="true" />
+          )}
+          {locating
+            ? "Finding approximate location..."
+            : usingLocation
+              ? "Update approximate location"
+              : "Use my approximate location"}
+        </button>
+      </section>
+
       <div className="rm2-stores-layout">
         <div className="rm2-map-shell">
           <MapContainer center={position} zoom={13} scrollWheelZoom={false} className="rm2-map">
@@ -114,12 +188,12 @@ export default function StoresNearMe({ apiUrl }) {
             <Recenter position={position} stores={stores} />
             <Marker position={position}>
               <Popup>
-                <strong>You are here</strong>
-                <p>Search for repair shops around this location.</p>
+                <strong>{usingLocation ? "Your approximate area" : "Bengaluru"}</strong>
+                <p>Search for repair shops around this area.</p>
                 <a
                   href="https://www.google.com/maps/search/repair+shops+near+me"
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
                   Open in Google Maps
                 </a>
@@ -173,7 +247,7 @@ export default function StoresNearMe({ apiUrl }) {
             <a
               href="https://www.google.com/maps/search/repair+shops+near+me"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="rm2-btn rm2-btn-secondary"
             >
               <MapPin size={16} />

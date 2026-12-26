@@ -14,11 +14,12 @@ import {
   X,
 } from "lucide-react";
 
-import { authFetch } from "../api";
+import { API_BASE, authFetch } from "../api";
+import { AiDisclosure, AiReportButton } from "./AiSafety";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api`;
+const API_URL = `${API_BASE}/api`;
 
 const CHECKPOINTS = [1, 7, 14, 28];
 
@@ -448,6 +449,8 @@ export default function MachineHealth({ devices, onBack }) {
               <p className="rm2-hint">{problem.length}/1500</p>
             </div>
 
+            <AiDisclosure />
+
             <button
               type="submit"
               disabled={uploading || !deviceId || !media}
@@ -574,6 +577,10 @@ export default function MachineHealth({ devices, onBack }) {
                     {record.observations || "No observations available."}
                   </ReactMarkdown>
                 </div>
+                <AiReportButton
+                  context={`machine-health:${record.id}`}
+                  output={record.observations || ""}
+                />
               </article>
             ))}
           </div>
@@ -618,6 +625,9 @@ export default function MachineHealth({ devices, onBack }) {
               deterioration. Visual analysis cannot assess audio or hidden
               internal components.
             </p>
+            {comparison && (
+              <AiReportButton context="machine-health:comparison" output={comparison} />
+            )}
           </div>
         )}
       </section>

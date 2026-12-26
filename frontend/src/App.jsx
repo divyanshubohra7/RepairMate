@@ -26,29 +26,43 @@ import {
   LogOut,
   ArrowRight,
   MoreHorizontal,
+  Settings as SettingsIcon,
+  WifiOff,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import ReportIssue from "./components/ReportIssue";
+import Settings from "./components/Settings";
+import { AiDisclosure, AiReportButton } from "./components/AiSafety";
+import {
+  DeleteAccountPage,
+  PrivacyPolicyPage,
+  TermsPage,
+} from "./components/LegalPages";
 import MachineHealth from "./components/MachineHealth";
 import StoresNearMe from "./components/StoresNearMe";
 import Login from "./components/login.jsx";
 import { googleLogout } from "@react-oauth/google";
 import {
+  API_BASE,
   AUTH_EXPIRED_EVENT,
   authFetch,
   clearSession,
   getStoredUser,
   getToken,
+  isNativeApp,
 } from "./api";
-const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api`;
+const API_URL = `${API_BASE}/api`;
 
 function App() {
   // My Devices state
 const [page, setPage] = useState("dashboard");
 const [showMobileMore, setShowMobileMore] = useState(false);
+const [isOnline, setIsOnline] = useState(
+  () => typeof navigator === "undefined" || navigator.onLine !== false
+);
 const [user, setUser] = useState(() =>
   getToken() ? getStoredUser() : null
 );
@@ -132,7 +146,7 @@ const fetchDevices = async () => {
   } catch (err) {
     console.error("Fetch devices error:", err);
     setDevicesError(
-      "Unable to load devices. Check that the backend and MySQL are running."
+      err.message || "Unable to load devices. Please try again."
     );
   } finally {
     setDevicesLoading(false);
@@ -284,7 +298,7 @@ const getDeviceIcon = (category) => {
   } catch (err) {
     console.error("Repair history error:", err);
     setError(
-      "Unable to load repair history. Make sure the backend and MySQL are running."
+      err.message || "Unable to load repair history. Please try again."
     );
   } finally {
     setLoading(false);
@@ -326,6 +340,48 @@ const getDeviceIcon = (category) => {
     return () =>
       window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
   }, [resetUserData]);
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+
+  // Android hardware back button: step back inside the app first,
+  // only exit from the dashboard/login root.
+  useEffect(() => {
+    if (!isNativeApp()) return undefined;
+    let listener;
+    let cancelled = false;
+    import("@capacitor/app")
+      .then(({ App: CapacitorApp }) =>
+        CapacitorApp.addListener("backButton", ({ canGoBack }) => {
+          if (selectedRepair) {
+            setSelectedRepair(null);
+          } else if (showMobileMore) {
+            setShowMobileMore(false);
+          } else if (page !== "dashboard") {
+            setPage("dashboard");
+          } else if (!canGoBack) {
+            CapacitorApp.exitApp();
+          }
+        })
+      )
+      .then((handle) => {
+        if (cancelled) handle.remove();
+        else listener = handle;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      listener?.remove();
+    };
+  }, [page, selectedRepair, showMobileMore]);
 
   const openHistory = () => {
     setSelectedRepair(null);
@@ -461,6 +517,20 @@ const getDeviceIcon = (category) => {
     </article>
   );
 
+  const legalPath =
+    typeof window !== "undefined"
+      ? window.location.pathname.replace(/\/+$/, "") || "/"
+      : "/";
+  const legalPage =
+    legalPath === "/privacy" ? (
+      <PrivacyPolicyPage />
+    ) : legalPath === "/terms" ? (
+      <TermsPage />
+    ) : legalPath === "/delete-account" ? (
+      <DeleteAccountPage />
+    ) : null;
+  if (legalPage) return legalPage;
+
   if (!user) {
     return <Login language={language} onLogin={setUser} />;
   }
@@ -500,6 +570,12 @@ const getDeviceIcon = (category) => {
       label: "Stores Near Me",
       Icon: Store,
       onClick: () => setPage("stores"),
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      Icon: SettingsIcon,
+      onClick: () => setPage("settings"),
     },
   ];
 
@@ -560,6 +636,12 @@ const getDeviceIcon = (category) => {
 
   return (
     <div className="rm2-shell">
+      {!isOnline && (
+        <div className="rm2-offline-banner" role="alert">
+          <WifiOff size={16} aria-hidden="true" />
+          You are offline. Some features need a connection.
+        </div>
+      )}
       {/* Desktop Sidebar */}
       <aside className="rm2-sidebar">
         <div className="rm2-brand">
@@ -601,6 +683,14 @@ const getDeviceIcon = (category) => {
             <LogOut size={16} aria-hidden="true" />
             {translate("signOut")}
           </button>
+
+          <div className="rm2-login-legal">
+            <a href="/privacy">Privacy</a>
+            <span aria-hidden="true">·</span>
+            <a href="/terms">Terms</a>
+            <span aria-hidden="true">·</span>
+            <a href="/delete-account">Delete account</a>
+          </div>
 
           <div className="rm2-lang">
             <label htmlFor="repairmate-language" className="rm2-lang-label">
@@ -865,6 +955,12 @@ const getDeviceIcon = (category) => {
                     {selectedRepair.diagnosis || "No diagnosis available."}
                   </ReactMarkdown>
                 </div>
+
+                <AiDisclosure compact />
+                <AiReportButton
+                  context={`history:${selectedRepair.id}`}
+                  output={selectedRepair.diagnosis || ""}
+                />
               </section>
             ) : (
               <>
@@ -1249,6 +1345,24 @@ const getDeviceIcon = (category) => {
             <StoresNearMe apiUrl={API_URL} />
           </div>
         )}
+
+        {page === "settings" && (
+          <div className="rm2-page" key={page}>
+            <button onClick={openDashboard} className="rm2-back">
+              <ArrowLeft size={18} aria-hidden="true" />
+              Back to Dashboard
+            </button>
+            <Settings
+              user={user}
+              language={language}
+              onChangeLanguage={changeLanguage}
+              onAccountDeleted={() => {
+                resetUserData();
+                setUser(null);
+              }}
+            />
+          </div>
+        )}
         </main>
       </div>
 
@@ -1269,7 +1383,7 @@ const getDeviceIcon = (category) => {
         <button
           onClick={() => setShowMobileMore(!showMobileMore)}
           className={`rm2-bottom-btn${
-            showMobileMore || page === "stores" ? " is-active" : ""
+            showMobileMore || page === "stores" || page === "settings" ? " is-active" : ""
           }`}
           aria-expanded={showMobileMore}
         >
@@ -1308,6 +1422,25 @@ const getDeviceIcon = (category) => {
               <option value="hi">हिन्दी</option>
               <option value="kn">ಕನ್ನಡ</option>
             </select>
+          </div>
+
+          <button
+            onClick={() => {
+              setPage("settings");
+              setShowMobileMore(false);
+            }}
+            className="rm2-more-btn"
+          >
+            <SettingsIcon size={18} aria-hidden="true" />
+            Settings
+          </button>
+
+          <div className="rm2-login-legal">
+            <a href="/privacy">Privacy</a>
+            <span aria-hidden="true">·</span>
+            <a href="/terms">Terms</a>
+            <span aria-hidden="true">·</span>
+            <a href="/delete-account">Delete account</a>
           </div>
 
           <button
