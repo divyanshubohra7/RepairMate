@@ -1,70 +1,70 @@
-import { t } from "./translations";
+import { t } from "./translations.js";
 
 // Backend returns { error: "<English>", code: "<stable_code>" }.
 // Map codes (and legacy English messages, for older deployments) to
 // localised strings so users never see raw English errors in hi/kn.
-const CODE_KEYS = {
-  GOOGLE_CREDENTIAL_MISSING: "googleSignInFailed",
-  GOOGLE_SIGN_IN_FAILED: "googleSignInFailed",
-  GOOGLE_ACCOUNT_UNVERIFIED: "googleSignInFailed",
+export const CODE_KEYS = {
+  GOOGLE_CREDENTIAL_MISSING: "errGoogleFailed",
+  GOOGLE_SIGN_IN_FAILED: "errGoogleFailed",
+  GOOGLE_ACCOUNT_UNVERIFIED: "errGoogleUnverified",
   SIGN_IN_FAILED: "signInFailed",
-  SIGN_IN_REQUIRED: "sessionExpired",
-  SESSION_EXPIRED: "sessionExpired",
-  VALIDATION_USERNAME: "usernameInvalid",
-  VALIDATION_EMAIL: "emailInvalid",
-  VALIDATION_PASSWORD: "passwordTooShort",
-  EMAIL_OR_USERNAME_EXISTS: "accountExists",
-  ACCOUNT_CREATE_FAILED: "registerFailed",
-  VALIDATION_EMAIL_PASSWORD_REQUIRED: "emailPasswordRequired",
-  INVALID_CREDENTIALS: "invalidCredentials",
+  SIGN_IN_REQUIRED: "errSignInRequired",
+  SESSION_EXPIRED: "errSessionExpired",
+  VALIDATION_USERNAME: "errInvalidUsername",
+  VALIDATION_EMAIL: "errInvalidEmail",
+  VALIDATION_PASSWORD: "errInvalidPassword",
+  EMAIL_OR_USERNAME_EXISTS: "errAccountExists",
+  ACCOUNT_CREATE_FAILED: "errCreateAccountFailed",
+  VALIDATION_EMAIL_PASSWORD_REQUIRED: "errEnterEmailPassword",
+  INVALID_CREDENTIALS: "errInvalidCredentials",
   LOGIN_FAILED: "signInFailed",
-  TOO_MANY_ATTEMPTS: "tooManyAttempts",
-  ACCOUNT_NOT_FOUND: "deleteAccountFailed",
-  INCORRECT_PASSWORD: "incorrectPassword",
-  ACCOUNT_DELETE_CONFIRM_REQUIRED: "typeDeleteToConfirm",
-  ACCOUNT_DELETE_PASSWORD_REQUIRED: "enterPasswordToDelete",
-  ACCOUNT_DELETE_FAILED: "deleteAccountFailed",
-  AI_REPORT_INVALID_REASON: "reportSendFailed",
-  AI_REPORT_NOTE_TOO_LONG: "reportSendFailed",
-  AI_REPORT_FAILED: "reportSendFailed",
-  TOO_MANY_REPORTS: "tooManyAttempts",
-  VALIDATION_DIAGNOSIS_INPUT: "describeProblemFirst",
-  AI_DIAGNOSIS_EMPTY: "aiEmpty",
-  AI_DIAGNOSIS_FAILED: "diagnosisFailed",
-  UPLOAD_REQUIRED: "uploadMediaFirst",
-  AI_MEDIA_EMPTY: "aiEmpty",
-  AI_MEDIA_FAILED: "diagnosisFailed",
-  AI_HEALTH_EMPTY: "aiEmpty",
-  AI_COMPARISON_EMPTY: "aiEmpty",
-  UNSUPPORTED_FILE_TYPE: "unsupportedFile",
-  FILE_TOO_LARGE: "fileTooLarge",
-  UPLOAD_FAILED: "diagnosisFailed",
-  DEVICES_FETCH_FAILED: "loadDevicesFailed",
-  DEVICE_FIELDS_REQUIRED: "deviceFieldsRequired",
-  DEVICE_CREATE_FAILED: "addDeviceFailed",
-  INVALID_DEVICE_ID: "loadDevicesFailed",
-  DEVICE_NOT_FOUND: "loadDevicesFailed",
-  DEVICE_DELETE_FAILED: "deleteDeviceFailed",
-  HISTORY_FETCH_FAILED: "loadHistoryFailed",
-  INVALID_HISTORY_ID: "loadHistoryFailed",
-  HISTORY_NOT_FOUND: "loadHistoryFailed",
-  HISTORY_DELETE_FAILED: "deleteHistoryFailed",
-  INVALID_CHECKPOINT_DAY: "healthRecordFailed",
-  HEALTH_RECORD_CREATE_FAILED: "healthRecordFailed",
-  HEALTH_RECORDS_FETCH_FAILED: "loadHealthFailed",
-  HEALTH_COMPARE_FAILED: "compareFailed",
-  HEALTH_COMPARE_NEEDS_TWO_CHECKPOINTS: "compareNeedsTwo",
-  INVALID_HEALTH_RECORD_ID: "loadHealthFailed",
-  HEALTH_RECORD_NOT_FOUND: "loadHealthFailed",
-  HEALTH_RECORD_DELETE_FAILED: "deleteHealthFailed",
-  VALIDATION_COORDINATES: "storesLoadFailed",
-  STORES_FETCH_FAILED: "storesLoadFailed",
-  ORIGIN_NOT_ALLOWED: "genericError",
-  DATABASE_UNAVAILABLE: "serverUnavailable",
-  SERVER_ERROR: "genericError",
+  TOO_MANY_ATTEMPTS: "errTooManyAttempts",
+  ACCOUNT_NOT_FOUND: "errAccountNotFound",
+  INCORRECT_PASSWORD: "errIncorrectPassword",
+  ACCOUNT_DELETE_CONFIRM_REQUIRED: "errDeleteAccountFailed",
+  ACCOUNT_DELETE_PASSWORD_REQUIRED: "errIncorrectPassword",
+  ACCOUNT_DELETE_FAILED: "errDeleteAccountFailed",
+  AI_REPORT_INVALID_REASON: "errReportFailed",
+  AI_REPORT_NOTE_TOO_LONG: "errReportFailed",
+  AI_REPORT_FAILED: "errReportFailed",
+  TOO_MANY_REPORTS: "errTooManyAttempts",
+  VALIDATION_DIAGNOSIS_INPUT: "errDeviceProblemRequired",
+  AI_DIAGNOSIS_EMPTY: "errDiagnosisEmpty",
+  AI_DIAGNOSIS_FAILED: "errDiagnosisFailed",
+  UPLOAD_REQUIRED: "errUploadRequired",
+  AI_MEDIA_EMPTY: "errDiagnosisEmpty",
+  AI_MEDIA_FAILED: "errMediaAnalysisFailed",
+  AI_HEALTH_EMPTY: "errDiagnosisEmpty",
+  AI_COMPARISON_EMPTY: "errDiagnosisEmpty",
+  UNSUPPORTED_FILE_TYPE: "errUnsupportedFile",
+  FILE_TOO_LARGE: "errFileTooLarge",
+  UPLOAD_FAILED: "errMediaAnalysisFailed",
+  DEVICES_FETCH_FAILED: "errDevicesLoad",
+  DEVICE_FIELDS_REQUIRED: "errDeviceFieldsRequired",
+  DEVICE_CREATE_FAILED: "errDeviceRegister",
+  INVALID_DEVICE_ID: "errDeviceNotFound",
+  DEVICE_NOT_FOUND: "errDeviceNotFound",
+  DEVICE_DELETE_FAILED: "errDeviceDelete",
+  HISTORY_FETCH_FAILED: "errHistoryLoad",
+  INVALID_HISTORY_ID: "errHistoryNotFound",
+  HISTORY_NOT_FOUND: "errHistoryNotFound",
+  HISTORY_DELETE_FAILED: "errHistoryDelete",
+  INVALID_CHECKPOINT_DAY: "errHealthCreate",
+  HEALTH_RECORD_CREATE_FAILED: "errHealthCreate",
+  HEALTH_RECORDS_FETCH_FAILED: "errHealthLoad",
+  HEALTH_COMPARE_FAILED: "errHealthCompare",
+  HEALTH_COMPARE_NEEDS_TWO_CHECKPOINTS: "errHealthCompare",
+  INVALID_HEALTH_RECORD_ID: "errHealthNotFound",
+  HEALTH_RECORD_NOT_FOUND: "errHealthNotFound",
+  HEALTH_RECORD_DELETE_FAILED: "errHealthDelete",
+  VALIDATION_COORDINATES: "errStoresLoad",
+  STORES_FETCH_FAILED: "errStoresLoad",
+  ORIGIN_NOT_ALLOWED: "errGeneric",
+  DATABASE_UNAVAILABLE: "errConnect",
+  SERVER_ERROR: "errGeneric",
 };
 
-const MESSAGE_KEYS = {
+export const MESSAGE_KEYS = {
   "Incorrect email or password.": "errInvalidCredentials",
   "Email or username already exists.": "errAccountExists",
   "Your session has expired. Please sign in again.": "errSessionExpired",
@@ -94,6 +94,7 @@ export function localiseApiError(language, data, fallbackKey = "errGeneric") {
     if (data.code && CODE_KEYS[data.code]) return t(language, CODE_KEYS[data.code]);
     if (data.error && MESSAGE_KEYS[data.error]) return t(language, MESSAGE_KEYS[data.error]);
   }
+  // Unknown code/message: never surface a raw key or server string.
   return t(language, fallbackKey);
 }
 
@@ -102,6 +103,11 @@ export function localiseApiError(language, data, fallbackKey = "errGeneric") {
 export function localiseCaughtError(language, err, fallbackKey = "errGeneric") {
   const message = err?.message || "";
   if (MESSAGE_KEYS[message]) return t(language, MESSAGE_KEYS[message]);
+  // A bare camelCase/snake_case token is a leaked key/code, not a
+  // user-facing sentence (the 2026-12-26 "aiEmpty" banner).
+  if (/^[A-Za-z][A-Za-z0-9_]*$/.test(message)) {
+    return t(language, fallbackKey);
+  }
   if (/offline/i.test(message)) return t(language, "errOffline");
   if (/failed to fetch|network|unable to connect/i.test(message)) {
     return t(language, "errConnect");

@@ -31,6 +31,7 @@ const {
   buildComparisonPrompt,
 } = require("./lib/aiPrompts");
 const { apiError } = require("./lib/apiErrors");
+const { createAiText } = require("./lib/aiCompletion");
 const HEALTH_UPLOAD_DIR = path.join(
   os.tmpdir(),
   "repairmate-health-uploads"
@@ -646,26 +647,20 @@ app.post("/api/diagnose", async (req, res) => {
       return res.status(400).json(apiError("VALIDATION_DIAGNOSIS_INPUT"));
     }
 
-    const completion = await groq.chat.completions.create({
+    const { text: diagnosis } = await createAiText(groq, {
       model: TEXT_MODEL,
-
       messages: [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT,
-        },
+        { role: "system", content: SYSTEM_PROMPT },
         {
           role: "user",
           content: buildDiagnosisPrompt({ device, problem, language }),
         },
       ],
-
       temperature: 0.3,
-      max_tokens: TOKEN_BUDGETS.diagnosis,
+      maxCompletionTokens: TOKEN_BUDGETS.diagnosis,
+      reasoningEffort: "low",
+      label: "diagnosis",
     });
-
-    const diagnosis =
-      completion.choices?.[0]?.message?.content?.trim();
 
     if (!diagnosis) {
       return res.status(502).json(apiError("AI_DIAGNOSIS_EMPTY"));
@@ -858,26 +853,19 @@ app.post(
         ...imageContent,
       ];
 
-      const completion = await groq.chat.completions.create({
+      const { text: diagnosis } = await createAiText(groq, {
         model: VISION_MODEL,
-
         messages: [
-          {
-            role: "system",
-            content: SYSTEM_PROMPT,
-          },
-          {
-            role: "user",
-            content: userContent,
-          },
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userContent },
         ],
-
         temperature: 0.2,
-        max_tokens: isParts ? TOKEN_BUDGETS.parts : TOKEN_BUDGETS.diagnosis,
+        maxCompletionTokens: isParts
+          ? TOKEN_BUDGETS.parts
+          : TOKEN_BUDGETS.diagnosis,
+        reasoningEffort: "none",
+        label: isParts ? "parts" : "media-diagnosis",
       });
-
-      const diagnosis =
-        completion.choices?.[0]?.message?.content?.trim();
 
       if (!diagnosis) {
         return res.status(502).json(apiError("AI_MEDIA_EMPTY"));
@@ -1194,32 +1182,20 @@ app.post(
         language,
       });
 
-      const completion = await groq.chat.completions.create({
+      const { text: observations } = await createAiText(groq, {
         model: VISION_MODEL,
-
         messages: [
-          {
-            role: "system",
-            content: SYSTEM_PROMPT,
-          },
+          { role: "system", content: SYSTEM_PROMPT },
           {
             role: "user",
-            content: [
-              {
-                type: "text",
-                text: prompt,
-              },
-              ...imageContent,
-            ],
+            content: [{ type: "text", text: prompt }, ...imageContent],
           },
         ],
-
         temperature: 0.2,
-        max_tokens: TOKEN_BUDGETS.health,
+        maxCompletionTokens: TOKEN_BUDGETS.health,
+        reasoningEffort: "none",
+        label: "health",
       });
-
-      const observations =
-        completion.choices?.[0]?.message?.content?.trim();
 
       if (!observations) {
         const emptyError = new Error("AI returned an empty health report.");
@@ -1384,26 +1360,17 @@ app.get(
         language,
       });
 
-      const completion = await groq.chat.completions.create({
+      const { text: comparison } = await createAiText(groq, {
         model: TEXT_MODEL,
-
         messages: [
-          {
-            role: "system",
-            content: SYSTEM_PROMPT,
-          },
-          {
-            role: "user",
-            content: comparisonPrompt,
-          },
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: comparisonPrompt },
         ],
-
         temperature: 0.2,
-        max_tokens: TOKEN_BUDGETS.comparison,
+        maxCompletionTokens: TOKEN_BUDGETS.comparison,
+        reasoningEffort: "low",
+        label: "comparison",
       });
-
-      const comparison =
-        completion.choices?.[0]?.message?.content?.trim();
 
       res.json({
         success: true,

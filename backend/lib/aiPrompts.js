@@ -46,15 +46,19 @@ const WORD_BUDGETS = Object.freeze({
   comparison: Object.freeze({ min: 90, max: 110 }),
 });
 
-// max_tokens backstops. ~150 English words is roughly 200 tokens, but
-// the same content in Devanagari/Kannada can take 2-3x that, hence
-// 550/450: enough headroom to finish a sentence in any supported
-// language, far below the old 1800/1500 caps that allowed essays.
+// max_completion_tokens backstops. These must cover BOTH the visible
+// answer AND reasoning tokens: the text model (openai/gpt-oss-120b) is
+// a reasoning model whose thinking draws from the same budget, and
+// Devanagari/Kannada answers take 2-3x the tokens of English. Caps of
+// 550/450 (PR #5) let reasoning starve the answer and returned empty
+// content live on 2026-12-26. The prompt word budget above is the
+// length control; these caps are only headroom so an answer can
+// always finish. createAiText also retries once at double budget.
 const TOKEN_BUDGETS = Object.freeze({
-  diagnosis: 550,
-  parts: 450,
-  health: 450,
-  comparison: 450,
+  diagnosis: 1400,
+  parts: 1100,
+  health: 1100,
+  comparison: 1200,
 });
 
 const SYSTEM_PROMPT = `

@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { translations } from "../src/i18n/translations.js";
+import { CODE_KEYS, MESSAGE_KEYS } from "../src/i18n/errors.js";
 
 const langs = ["en", "hi", "kn"];
 const keySets = Object.fromEntries(
@@ -73,11 +74,54 @@ for (const file of jsxFiles(new URL("../src", import.meta.url).pathname)) {
   });
 }
 
+// Referenced-key audit: every key passed to t()/translate(), every
+// localise* fallback, and every error-code/message mapping target must
+// exist in all languages. This is the check that would have caught the
+// 2026-12-26 "aiEmpty" raw-key banner (CODE_KEYS pointed at keys that
+// did not exist, and t() returned the key itself).
+const referenced = new Map(); // key -> first location
+function noteKey(key, where) {
+  if (key && !referenced.has(key)) referenced.set(key, where);
+}
+for (const [code, key] of Object.entries(CODE_KEYS)) noteKey(key, `errors.js CODE_KEYS.${code}`);
+for (const key of Object.values(MESSAGE_KEYS)) noteKey(key, "errors.js MESSAGE_KEYS");
+function sourceFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.(jsx|js)$/.test(path) && !path.includes("/i18n/translations")
+      ? [path]
+      : [];
+  });
+}
+for (const file of sourceFiles(new URL("../src", import.meta.url).pathname)) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  lines.forEach((line, index) => {
+    const where = `${file.split("/src/")[1]}:${index + 1}`;
+    for (const m of line.matchAll(/\b(?:t|translate)\(\s*"([A-Za-z][A-Za-z0-9]*)"/g)) {
+      noteKey(m[1], where);
+    }
+    for (const m of line.matchAll(/localise(?:Api|Caught)Error\([^)]*,\s*"([A-Za-z][A-Za-z0-9]*)"\s*\)/g)) {
+      noteKey(m[1], where);
+    }
+  });
+}
+const missingReferenced = [...referenced.entries()].filter(
+  ([key]) => !keySets.en.has(key) || !keySets.hi.has(key) || !keySets.kn.has(key)
+);
+console.log(`\nReferenced translation keys checked: ${referenced.size}`);
+if (missingReferenced.length) {
+  failed = true;
+  for (const [key, where] of missingReferenced) {
+    console.log(`  MISSING KEY "${key}" referenced at ${where}`);
+  }
+}
+
 console.log(`\nHardcoded user-visible strings remaining: ${findings.length}`);
 for (const finding of findings) console.log(`  ${finding}`);
 
 if (failed) {
-  console.error("\nFAIL: translation key parity/emptiness check failed");
+  console.error("\nFAIL: translation key parity/referenced-key check failed");
   process.exit(1);
 }
 console.log("\nPASS: en/hi/kn key parity");
