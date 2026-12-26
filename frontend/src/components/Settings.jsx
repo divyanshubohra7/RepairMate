@@ -11,6 +11,7 @@ import {
 import { API_BASE, SUPPORT_EMAIL, authFetch, clearSession } from "../api";
 import { useLanguage } from "../i18n/useLanguage";
 import { localiseApiError, localiseCaughtError } from "../i18n/errors";
+import FeedbackForm from "./FeedbackForm";
 
 export default function Settings({ user, onAccountDeleted }) {
   const { language, changeLanguage, t } = useLanguage();
@@ -82,6 +83,8 @@ export default function Settings({ user, onAccountDeleted }) {
           </select>
         </label>
       </section>
+
+      <FeedbackForm />
 
       <section className="rm2-panel">
         <h3 className="rm2-panel-title">{t("privacyTermsSupport")}</h3>

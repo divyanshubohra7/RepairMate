@@ -58,10 +58,10 @@ test("languageInstruction names the script and keeps technical terms/₹ as-is",
 });
 
 test("word and token budgets are concise with Indic-script headroom", () => {
-  assert.deepEqual(WORD_BUDGETS.diagnosis, { min: 120, max: 150 });
-  assert.deepEqual(WORD_BUDGETS.parts, { min: 90, max: 110 });
-  assert.deepEqual(WORD_BUDGETS.health, { min: 90, max: 110 });
-  assert.deepEqual(WORD_BUDGETS.comparison, { min: 90, max: 110 });
+  assert.deepEqual(WORD_BUDGETS.diagnosis, { min: 230, max: 280 });
+  assert.deepEqual(WORD_BUDGETS.parts, { min: 150, max: 180 });
+  assert.deepEqual(WORD_BUDGETS.health, { min: 150, max: 180 });
+  assert.deepEqual(WORD_BUDGETS.comparison, { min: 150, max: 180 });
   // Token caps are headroom, not length control: they must cover the
   // answer in Devanagari/Kannada PLUS reasoning tokens (gpt-oss-120b
   // reasoning draws from the same budget; 550/450 caps returned empty
@@ -76,7 +76,7 @@ test("word and token budgets are concise with Indic-script headroom", () => {
   }
 });
 
-test("diagnosis prompt enforces the 5-heading, 120-150 word summary", () => {
+test("diagnosis prompt enforces the detailed 230-280 word format", () => {
   const prompt = buildDiagnosisPrompt({
     device: "Washing machine",
     problem: "It shakes and leaks.",
@@ -85,13 +85,15 @@ test("diagnosis prompt enforces the 5-heading, 120-150 word summary", () => {
   assertHeadingsInOrder(prompt, [
     "Likely cause",
     "Severity & cost",
+    "Difficulty & time",
+    "Tools you may need",
     "Try this",
     "Safety",
     "Call a technician if",
   ]);
-  assert.match(prompt, /HARD LIMIT: 120–150 words/);
-  assert.match(prompt, /at most 4 short numbered safe steps/);
-  assert.match(prompt, /Low, Medium, or High severity/);
+  assert.match(prompt, /HARD LIMIT: 230–280 words/);
+  assert.match(prompt, /5-6 numbered safe steps/);
+  assert.match(prompt, /Low, Medium, High, or Critical severity/);
   assert.match(prompt, /rough ₹ range/);
   assert.match(prompt, /No introduction, no closing summary/);
   assert.match(prompt, /Devanagari script/);
@@ -118,7 +120,7 @@ test("diagnosis prompt puts safety first in emergencies and notes media limits",
   assert.match(prompt, /Kannada script/);
 });
 
-test("parts prompt enforces the 90-110 word part summary", () => {
+test("parts prompt enforces the 150-180 word part format", () => {
   const prompt = buildPartsPrompt({
     category: "Fridge",
     brand: "Acme",
@@ -131,15 +133,16 @@ test("parts prompt enforces the 90-110 word part summary", () => {
     "Likely part",
     "Purpose",
     "To confirm compatibility",
+    "Compatibility checklist",
     "Rough cost",
     "Safety",
   ]);
-  assert.match(prompt, /HARD LIMIT: 90–110 words/);
+  assert.match(prompt, /HARD LIMIT: 150–180 words/);
   assert.match(prompt, /Never invent an exact part number/);
   assert.match(prompt, /rough ₹ range/);
 });
 
-test("health prompt enforces the 90-110 word observation summary", () => {
+test("health prompt enforces the 150-180 word observation format", () => {
   const prompt = buildHealthPrompt({
     device: { category: "AC", brand: "Acme", model: "A3" },
     checkpointDay: 7,
@@ -150,16 +153,17 @@ test("health prompt enforces the 90-110 word observation summary", () => {
     "Visible condition",
     "Concerns",
     "Do now",
+    "What to watch next",
     "Next checkpoint",
     "Limitation",
   ]);
-  assert.match(prompt, /HARD LIMIT: 90–110 words/);
-  assert.match(prompt, /at most 3 short numbered safe actions/);
+  assert.match(prompt, /HARD LIMIT: 150–180 words/);
+  assert.match(prompt, /at most 4 short numbered safe actions/);
   assert.match(prompt, /Checkpoint: Day 7/);
   assert.match(prompt, /Do not invent previous observations/);
 });
 
-test("comparison prompt enforces the 90-110 word comparison summary", () => {
+test("comparison prompt enforces the 150-180 word comparison format", () => {
   const prompt = buildComparisonPrompt({
     checkpoints: [
       { checkpoint_day: 1, observations: "Filter clean." },
@@ -171,10 +175,11 @@ test("comparison prompt enforces the 90-110 word comparison summary", () => {
     "Changes",
     "Concerns",
     "Stable / unknown",
+    "What to watch next",
     "Next steps",
   ]);
-  assert.match(prompt, /HARD LIMIT: 90–110 words/);
-  assert.match(prompt, /at most 3 short numbered safe steps/);
+  assert.match(prompt, /HARD LIMIT: 150–180 words/);
+  assert.match(prompt, /at most 4 short numbered safe steps/);
   assert.match(prompt, /DAY 1:\nFilter clean\./);
   assert.match(prompt, /DAY 28:/);
   assert.match(prompt, /comparing written AI observations, not the original images/);

@@ -32,6 +32,14 @@ const {
 } = require("./lib/aiPrompts");
 const { apiError } = require("./lib/apiErrors");
 const { createAiText } = require("./lib/aiCompletion");
+const {
+  validateFeedback,
+  validateFeedbackStatus,
+  parseFeedbackId,
+  parseFeedbackQuery,
+  isAdminEmail,
+  escapeLike,
+} = require("./lib/feedback");
 const HEALTH_UPLOAD_DIR = path.join(
   os.tmpdir(),
   "repairmate-health-uploads"
@@ -541,6 +549,237 @@ app.post("/api/ai-reports", aiReportLimiter, async (req, res) => {
   }
 });
 
+
+// --------------------------------------------------
+// IN-APP FEEDBACK + ADMIN INBOX
+// Admin access is an ADMIN_EMAILS allowlist checked on the server
+// against the authenticated account's email. Unset = nobody is an
+// admin (fail closed); the frontend only hides/shows navigation.
+// --------------------------------------------------
+
+const feedbackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: apiError("TOO_MANY_FEEDBACK"),
+});
+
+let feedbackTableReady = null;
+function ensureFeedbackTable() {
+  if (!feedbackTableReady) {
+    feedbackTableReady = db.execute(
+      `CREATE TABLE IF NOT EXISTS feedback (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        user_id BIGINT UNSIGNED NOT NULL,
+        category VARCHAR(32) NOT NULL,
+        rating TINYINT UNSIGNED NOT NULL,
+        message VARCHAR(2000) NOT NULL,
+        contact_ok TINYINT(1) NOT NULL DEFAULT 1,
+        language VARCHAR(8) NOT NULL DEFAULT 'en',
+        platform VARCHAR(20) NOT NULL DEFAULT 'web',
+        app_version VARCHAR(32) NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'new',
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_feedback_user (user_id),
+        KEY idx_feedback_status_created (status, created_at),
+        KEY idx_feedback_category (category)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    ).catch((error) => {
+      feedbackTableReady = null;
+      throw error;
+    });
+  }
+  return feedbackTableReady;
+}
+
+app.post("/api/feedback", feedbackLimiter, async (req, res) => {
+  const { value, error, code } = validateFeedback(req.body || {});
+  if (error) {
+    return res.status(400).json({ error, code });
+  }
+  try {
+    await ensureFeedbackTable();
+    const [result] = await db.execute(
+      `INSERT INTO feedback
+         (user_id, category, rating, message, contact_ok, language, platform, app_version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        req.userId,
+        value.category,
+        value.rating,
+        value.message,
+        value.contactOk ? 1 : 0,
+        value.language,
+        value.platform,
+        value.appVersion,
+      ]
+    );
+    return res.status(201).json({ success: true, id: result.insertId });
+  } catch (err) {
+    console.error("Feedback submit failed:", err.message);
+    return res.status(500).json(apiError("FEEDBACK_FAILED"));
+  }
+});
+
+async function currentUserIsAdmin(req) {
+  const [rows] = await db.execute(
+    "SELECT email FROM users WHERE id = ?",
+    [req.userId]
+  );
+  return isAdminEmail(rows[0]?.email, process.env.ADMIN_EMAILS);
+}
+
+async function requireAdmin(req, res, next) {
+  try {
+    if (!(await currentUserIsAdmin(req))) {
+      return res.status(403).json(apiError("ADMIN_ACCESS_DENIED"));
+    }
+    return next();
+  } catch (err) {
+    console.error("Admin check failed:", err.message);
+    return res.status(500).json(apiError("ADMIN_CHECK_FAILED"));
+  }
+}
+
+app.get("/api/admin/me", async (req, res) => {
+  try {
+    return res.json({ isAdmin: await currentUserIsAdmin(req) });
+  } catch (err) {
+    console.error("Admin check failed:", err.message);
+    return res.status(500).json(apiError("ADMIN_CHECK_FAILED"));
+  }
+});
+
+app.get("/api/admin/feedback", requireAdmin, async (req, res) => {
+  const query = parseFeedbackQuery(req.query || {});
+  const clauses = [];
+  const params = [];
+  if (query.status) {
+    clauses.push("f.status = ?");
+    params.push(query.status);
+  }
+  if (query.category) {
+    clauses.push("f.category = ?");
+    params.push(query.category);
+  }
+  if (query.search) {
+    const like = `%${escapeLike(query.search)}%`;
+    clauses.push(
+      "(f.message LIKE ? ESCAPE '\\\\' OR u.name LIKE ? ESCAPE '\\\\' OR u.email LIKE ? ESCAPE '\\\\')"
+    );
+    params.push(like, like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  try {
+    await ensureFeedbackTable();
+    const [[countRow]] = await db.execute(
+      `SELECT COUNT(*) AS total
+       FROM feedback f JOIN users u ON u.id = f.user_id ${where}`,
+      params
+    );
+    const [rows] = await db.execute(
+      `SELECT f.id, f.category, f.rating, f.message, f.contact_ok,
+              f.language, f.platform, f.app_version, f.status,
+              f.created_at, f.updated_at,
+              u.name AS user_name, u.email AS user_email
+       FROM feedback f
+       JOIN users u ON u.id = f.user_id
+       ${where}
+       ORDER BY f.created_at DESC, f.id DESC
+       LIMIT ? OFFSET ?`,
+      [...params, query.limit, query.offset]
+    );
+    const total = Number(countRow?.total || 0);
+    return res.json({
+      feedback: rows.map((row) => ({
+        ...row,
+        contact_ok: Boolean(row.contact_ok),
+      })),
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / query.limit)),
+    });
+  } catch (err) {
+    console.error("Admin feedback load failed:", err.message);
+    return res.status(500).json(apiError("FEEDBACK_LOAD_FAILED"));
+  }
+});
+
+app.get("/api/admin/feedback/stats", requireAdmin, async (req, res) => {
+  try {
+    await ensureFeedbackTable();
+    const [[totals]] = await db.execute(
+      `SELECT COUNT(*) AS total,
+              SUM(status = 'new') AS new_count,
+              SUM(status = 'reviewed') AS reviewed_count,
+              SUM(status = 'resolved') AS resolved_count,
+              AVG(rating) AS average_rating
+       FROM feedback`
+    );
+    const [byCategory] = await db.execute(
+      `SELECT category, COUNT(*) AS count
+       FROM feedback GROUP BY category`
+    );
+    return res.json({
+      total: Number(totals?.total || 0),
+      new: Number(totals?.new_count || 0),
+      reviewed: Number(totals?.reviewed_count || 0),
+      resolved: Number(totals?.resolved_count || 0),
+      averageRating:
+        totals?.average_rating == null
+          ? null
+          : Math.round(Number(totals.average_rating) * 10) / 10,
+      byCategory: Object.fromEntries(
+        byCategory.map((row) => [row.category, Number(row.count)])
+      ),
+    });
+  } catch (err) {
+    console.error("Admin feedback stats failed:", err.message);
+    return res.status(500).json(apiError("FEEDBACK_LOAD_FAILED"));
+  }
+});
+
+app.patch("/api/admin/feedback/:id", requireAdmin, async (req, res) => {
+  const id = parseFeedbackId(req.params.id);
+  if (!id) return res.status(404).json(apiError("FEEDBACK_NOT_FOUND"));
+  const { value, error, code } = validateFeedbackStatus(req.body || {});
+  if (error) return res.status(400).json({ error, code });
+  try {
+    await ensureFeedbackTable();
+    const [result] = await db.execute(
+      "UPDATE feedback SET status = ? WHERE id = ?",
+      [value.status, id]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json(apiError("FEEDBACK_NOT_FOUND"));
+    }
+    return res.json({ success: true, id, status: value.status });
+  } catch (err) {
+    console.error("Admin feedback update failed:", err.message);
+    return res.status(500).json(apiError("FEEDBACK_UPDATE_FAILED"));
+  }
+});
+
+app.delete("/api/admin/feedback/:id", requireAdmin, async (req, res) => {
+  const id = parseFeedbackId(req.params.id);
+  if (!id) return res.status(404).json(apiError("FEEDBACK_NOT_FOUND"));
+  try {
+    await ensureFeedbackTable();
+    const [result] = await db.execute("DELETE FROM feedback WHERE id = ?", [id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json(apiError("FEEDBACK_NOT_FOUND"));
+    }
+    return res.json({ success: true, id });
+  } catch (err) {
+    console.error("Admin feedback delete failed:", err.message);
+    return res.status(500).json(apiError("FEEDBACK_DELETE_FAILED"));
+  }
+});
+
 app.delete("/api/account", accountDeletionLimiter, async (req, res) => {
   let connection;
   try {
@@ -588,6 +827,12 @@ app.delete("/api/account", accountDeletionLimiter, async (req, res) => {
     // ai_reports may not exist yet on older deployments.
     await ensureAiReportsTable().catch(() => {});
     await connection.execute("DELETE FROM ai_reports WHERE user_id = ?", [req.userId])
+      .catch((err) => {
+        if (err.code !== "ER_NO_SUCH_TABLE") throw err;
+      });
+    // Feedback may not exist yet on older deployments.
+    await ensureFeedbackTable().catch(() => {});
+    await connection.execute("DELETE FROM feedback WHERE user_id = ?", [req.userId])
       .catch((err) => {
         if (err.code !== "ER_NO_SUCH_TABLE") throw err;
       });

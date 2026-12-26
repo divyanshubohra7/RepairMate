@@ -1,5 +1,6 @@
 import { extraTranslations } from "./translations-extra.js";
 import { legalTranslations } from "./translations-legal.js";
+import { feedbackTranslations } from "./translations-feedback.js";
 
 const baseTranslations = {
   en: {
@@ -394,9 +395,9 @@ signInFailed: "ಸೈನ್ ಇನ್ ವಿಫಲವಾಗಿದೆ. ಮತ್�
 };
 
 export const translations = {
-  en: { ...baseTranslations.en, ...extraTranslations.en, ...legalTranslations.en },
-  hi: { ...baseTranslations.hi, ...extraTranslations.hi, ...legalTranslations.hi },
-  kn: { ...baseTranslations.kn, ...extraTranslations.kn, ...legalTranslations.kn },
+  en: { ...baseTranslations.en, ...extraTranslations.en, ...legalTranslations.en, ...feedbackTranslations.en },
+  hi: { ...baseTranslations.hi, ...extraTranslations.hi, ...legalTranslations.hi, ...feedbackTranslations.hi },
+  kn: { ...baseTranslations.kn, ...extraTranslations.kn, ...legalTranslations.kn, ...feedbackTranslations.kn },
 };
 
 export const SUPPORTED_LANGUAGES = ["en", "hi", "kn"];

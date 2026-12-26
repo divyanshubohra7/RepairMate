@@ -42,6 +42,22 @@ const ERROR_MESSAGES = Object.freeze({
   AI_REPORT_FAILED: "Could not send the report. Please try again.",
   TOO_MANY_REPORTS: "Too many reports. Try again in a few minutes.",
 
+  // In-app feedback + admin inbox
+  FEEDBACK_INVALID_CATEGORY: "Choose a valid feedback category.",
+  FEEDBACK_INVALID_RATING: "Choose a rating from 1 to 5 stars.",
+  FEEDBACK_MESSAGE_REQUIRED: "Please write a little more feedback.",
+  FEEDBACK_MESSAGE_TOO_LONG: "Feedback must be 2000 characters or fewer.",
+  FEEDBACK_INVALID_CONTACT: "Contact preference must be true or false.",
+  FEEDBACK_INVALID_STATUS: "Choose a valid feedback status.",
+  FEEDBACK_FAILED: "Could not send feedback. Please try again.",
+  TOO_MANY_FEEDBACK: "Too much feedback. Try again in a few minutes.",
+  ADMIN_ACCESS_DENIED: "You do not have admin access.",
+  ADMIN_CHECK_FAILED: "Could not verify admin access. Please try again.",
+  FEEDBACK_NOT_FOUND: "Feedback not found.",
+  FEEDBACK_LOAD_FAILED: "Could not load feedback. Please try again.",
+  FEEDBACK_UPDATE_FAILED: "Could not update feedback. Please try again.",
+  FEEDBACK_DELETE_FAILED: "Could not delete feedback. Please try again.",
+
   // AI diagnosis / media / health / comparison
   VALIDATION_DIAGNOSIS_INPUT:
     "Please provide a device and a problem description of 5000 characters or fewer.",
